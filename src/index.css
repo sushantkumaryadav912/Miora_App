@@ -1,0 +1,170 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-bg: 250 250 252;
+    --color-surface: 255 255 255;
+    --color-surface-2: 246 247 249;
+    --color-border: 231 233 238;
+    --color-text: 15 23 42;
+    --color-text-muted: 100 116 139;
+    --color-text-subtle: 148 163 184;
+    --color-primary: 14 165 233;
+    --color-primary-dark: 2 132 199;
+    --color-primary-light: 224 242 254;
+    --color-success: 34 197 94;
+    --color-success-light: 220 252 231;
+    --color-warning: 245 158 11;
+    --color-warning-light: 255 251 235;
+    --color-error: 239 68 68;
+    --color-error-light: 254 242 242;
+    --color-accent: 168 85 247;
+    --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+    --shadow-lg: 0 10px 40px -12px rgb(0 0 0 / 0.15);
+    --shadow-sheet: 0 -8px 40px -4px rgb(0 0 0 / 0.12);
+  }
+
+  .dark {
+    --color-bg: 9 11 17;
+    --color-surface: 17 20 28;
+    --color-surface-2: 24 28 38;
+    --color-border: 38 42 53;
+    --color-text: 241 245 249;
+    --color-text-muted: 148 163 184;
+    --color-text-subtle: 100 116 139;
+    --color-primary: 56 189 248;
+    --color-primary-dark: 14 165 233;
+    --color-primary-light: 12 74 110;
+    --color-success: 74 222 128;
+    --color-success-light: 20 83 45;
+    --color-warning: 251 191 36;
+    --color-warning-light: 120 53 15;
+    --color-error: 248 113 113;
+    --color-error-light: 127 29 29;
+    --color-accent: 192 132 252;
+    --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.2);
+    --shadow-lg: 0 10px 40px -12px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 -8px 40px -4px rgb(0 0 0 / 0.4);
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: rgb(var(--color-bg));
+    color: rgb(var(--color-text));
+    overscroll-behavior-y: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--color-border));
+    border-radius: 999px;
+  }
+}
+
+@layer components {
+  .surface {
+    background-color: rgb(var(--color-surface));
+  border: 1px solid rgb(var(--color-border));
+  box-shadow: var(--shadow-card);
+  border-radius: 1rem;
+  transition: background-color 0.2s, border-color 0.2s;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+  }
+  .surface-2 {
+    background-color: rgb(var(--color-surface-2));
+  }
+  .pressable {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    will-change: transform;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+  }
+  .pressable:active {
+    transform: scale(0.97);
+  }
+  .pressable:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes checkmark {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out;
+}
+.animate-slide-up {
+  animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.animate-scale-in {
+  animation: scaleIn 0.2s ease-out;
+}
+.animate-checkmark {
+  animation: checkmark 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.skeleton {
+  background: linear-gradient(90deg,
+    rgb(var(--color-surface-2)) 25%,
+    rgb(var(--color-border)) 50%,
+    rgb(var(--color-surface-2)) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
