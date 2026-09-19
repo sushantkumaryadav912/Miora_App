@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, SafeAreaView } from 'react-native';
-import { Check, ChevronLeft, ChevronRight, Wallet, PiggyBank, Shield, Sparkles, Calendar } from 'lucide-react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Check, ChevronLeft, Wallet, PiggyBank, Shield, Sparkles } from 'lucide-react-native';
+import { updateDoc, addDoc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
+import { userDoc, userCollection } from '@/lib/firebase';
 import { CURRENCIES } from '@/lib/currencies';
 import { DEFAULT_CATEGORIES, getCategoryIcon } from '@/lib/categories';
 import { Input } from '@/components/ui/Input';
@@ -53,20 +55,11 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     if (!user) return;
     setSubmitting(true);
 
-    const { data: wsMember } = await supabase
-      .from('workspace_members')
-      .select('workspace_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    const now = new Date().toISOString();
+    const uid = user.uid;
 
-    if (!wsMember) {
-      setSubmitting(false);
-      return;
-    }
-
-    const wsId = wsMember.workspace_id;
-
-    await supabase.from('profiles').update({
+    // Update the profile document at users/{uid}
+    await updateDoc(userDoc(uid), {
       display_name: displayName.trim() || 'New User',
       currency,
       monthly_amount: parseFloat(monthlyAmount) || 0,
@@ -74,20 +67,23 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       emergency_target: parseFloat(emergencyTarget) || 0,
       emergency_monthly: parseFloat(emergencyMonthly) || 0,
       onboarding_completed: true,
-    }).eq('id', user.id);
+      updated_at: now,
+    });
 
-    const catRows = selectedCategories.map((c, i) => ({
-      workspace_id: wsId,
-      name: c.name,
-      icon: c.icon,
-      color: c.color,
-      budget_limit: parseFloat(c.budget) || 0,
-      sort_order: i,
-    }));
-
-    if (catRows.length > 0) {
-      await supabase.from('categories').insert(catRows);
-    }
+    // Batch-write categories to users/{uid}/categories
+    const catsRef = userCollection(uid, 'categories');
+    const writes = selectedCategories.map((c, i) =>
+      addDoc(catsRef, {
+        name: c.name,
+        icon: c.icon,
+        color: c.color,
+        budget_limit: parseFloat(c.budget) || 0,
+        sort_order: i,
+        created_at: now,
+        updated_at: now,
+      })
+    );
+    await Promise.all(writes);
 
     await refreshProfile();
     setSubmitting(false);
@@ -362,7 +358,6 @@ const styles = StyleSheet.create({
   },
   currencySelected: {
     borderColor: '#38bdf8',
-    backgroundColor: '#0c4a6e',
   },
   currencySymbol: {
     fontSize: 18,

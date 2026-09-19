@@ -6,7 +6,8 @@ import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { formatMoney } from '@/lib/currencies';
 import { formatRelativeDate } from '@/lib/format';
 import { getCategoryIcon } from '@/lib/categories';
-import { supabase } from '@/lib/supabase';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import type { Transaction } from '@/types';
@@ -14,7 +15,7 @@ import type { Transaction } from '@/types';
 type FilterType = 'all' | 'expense' | 'income';
 
 export function ActivityScreen() {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const { transactions, categories, refreshTransactions } = useWorkspaceData();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
@@ -46,7 +47,8 @@ export function ActivityScreen() {
   }, [filtered]);
 
   async function handleDelete(id: string) {
-    await supabase.from('transactions').delete().eq('id', id);
+    if (!user) return;
+    await deleteDoc(doc(db, 'users', user.uid, 'transactions', id));
     refreshTransactions();
   }
 

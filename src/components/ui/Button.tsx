@@ -16,6 +16,27 @@ type ButtonProps = {
   textStyle?: StyleProp<TextStyle>;
 };
 
+// Defined before the component to avoid Hermes/Metro TDZ ReferenceError
+const variantStyles: Record<Variant, ViewStyle> = {
+  primary: { backgroundColor: '#0284c7' },
+  secondary: { backgroundColor: '#334155' },
+  ghost: { backgroundColor: 'transparent' },
+  danger: { backgroundColor: '#ef4444' },
+};
+
+const sizeStyles: Record<Size, ViewStyle> = {
+  sm: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  md: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 },
+  lg: { paddingHorizontal: 20, paddingVertical: 16, borderRadius: 16 },
+};
+
+const textVariantStyles: Record<Variant, TextStyle> = {
+  primary: { color: '#ffffff' },
+  secondary: { color: '#f8fafc' },
+  ghost: { color: '#94a3b8' },
+  danger: { color: '#ffffff' },
+};
+
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -53,26 +74,6 @@ export function Button({
     </Pressable>
   );
 }
-
-const variantStyles: Record<Variant, ViewStyle> = {
-  primary: { backgroundColor: '#0284c7' },
-  secondary: { backgroundColor: '#334155' },
-  ghost: { backgroundColor: 'transparent' },
-  danger: { backgroundColor: '#ef4444' },
-};
-
-const sizeStyles: Record<Size, ViewStyle> = {
-  sm: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  md: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 },
-  lg: { paddingHorizontal: 20, paddingVertical: 16, borderRadius: 16 },
-};
-
-const textVariantStyles: Record<Variant, TextStyle> = {
-  primary: { color: '#ffffff' },
-  secondary: { color: '#f8fafc' },
-  ghost: { color: '#94a3b8' },
-  danger: { color: '#ffffff' },
-};
 
 const styles = StyleSheet.create({
   button: {

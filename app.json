@@ -5,8 +5,22 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.miora.app"
+    },
+    "ios": {
+      "bundleIdentifier": "com.miora.app"
+    },
+    "plugins": [
+      "expo-dev-client"
+    ],
     "web": {
       "bundler": "metro"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6133d326-6443-4eee-a03c-5d6c74bc8694"
+      }
     }
   }
 }

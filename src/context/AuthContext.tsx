@@ -1,10 +1,17 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { 
+  onAuthStateChanged, 
+  signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword, 
+  signOut as firebaseSignOut, 
+  updateProfile as updateAuthProfile,
+  type User 
+} from 'firebase/auth';
+import { getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { auth, userDoc } from '@/lib/firebase';
 import type { Profile } from '@/types';
 
 type AuthContextValue = {
-  session: Session | null;
   user: User | null;
   profile: Profile | null;
   loading: boolean;
@@ -18,95 +25,98 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function loadProfile(userId: string) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
-
-    if (error) {
-      console.error('Failed to load profile:', error.message);
-      return;
+  async function loadProfile(uid: string) {
+    try {
+      const snap = await getDoc(userDoc(uid));
+      if (snap.exists()) {
+        setProfile({ uid, ...(snap.data() as Omit<Profile, 'uid'>) });
+      } else {
+        setProfile(null);
+      }
+    } catch (err) {
+      console.error('Failed to load profile:', err);
     }
-    setProfile(data as Profile | null);
   }
 
   useEffect(() => {
-    let mounted = true;
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!mounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        loadProfile(session.user.id).finally(() => mounted && setLoading(false));
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+      setUser(firebaseUser);
+      if (firebaseUser) {
+        await loadProfile(firebaseUser.uid);
       } else {
-        setLoading(false);
+        setProfile(null);
       }
+      setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      (async () => {
-        if (!mounted) return;
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          await loadProfile(session.user.id);
-        } else {
-          setProfile(null);
-        }
-        setLoading(false);
-      })();
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
+    return unsubscribe;
   }, []);
 
   async function signIn(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message ?? 'Sign in failed' };
+    }
   }
 
   async function signUp(email: string, password: string, displayName: string) {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { display_name: displayName } },
-    });
-    if (error) return { error: error.message };
-    if (data.user) {
-      await supabase.from('profiles').update({ display_name: displayName }).eq('id', data.user.id);
+    try {
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      const newUser = credential.user;
+
+      if (newUser) {
+        // Update Firebase Auth display name
+        await updateAuthProfile(newUser, { displayName });
+
+        // Create Firestore profile document
+        const now = new Date().toISOString();
+        await setDoc(userDoc(newUser.uid), {
+          display_name: displayName,
+          email,
+          photo_url: null,
+          currency: 'USD',
+          monthly_amount: 0,
+          savings_amount: 0,
+          emergency_target: 0,
+          emergency_current: 0,
+          emergency_monthly: 0,
+          onboarding_completed: false,
+          created_at: now,
+          updated_at: now,
+        });
+      }
+
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message ?? 'Sign up failed' };
     }
-    return { error: null };
   }
 
   async function signOut() {
-    await supabase.auth.signOut();
+    await firebaseSignOut(auth);
     setProfile(null);
   }
 
   async function refreshProfile() {
-    if (user) await loadProfile(user.id);
+    if (user) await loadProfile(user.uid);
   }
 
   async function updateProfile(updates: Partial<Profile>) {
     if (!user) return;
-    const { error } = await supabase.from('profiles').update(updates).eq('id', user.id);
-    if (error) throw error;
+    const payload = { ...updates, updated_at: new Date().toISOString() };
+    delete (payload as any).uid;
+    await updateDoc(userDoc(user.uid), payload as any);
     setProfile((prev) => (prev ? { ...prev, ...updates } : null));
   }
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading, signIn, signUp, signOut, refreshProfile, updateProfile }}>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, signUp, signOut, refreshProfile, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );

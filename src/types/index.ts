@@ -5,8 +5,13 @@ export type Currency = {
   locale: string;
 };
 
+/**
+ * Stored in Firestore at users/{uid}
+ * The `id` field is the Firebase Auth UID (not stored inside the doc itself,
+ * but populated from auth.currentUser.uid when needed).
+ */
 export type Profile = {
-  id: string;
+  uid: string;
   display_name: string;
   email: string;
   photo_url: string | null;
@@ -21,19 +26,8 @@ export type Profile = {
   updated_at: string;
 };
 
-export type Workspace = {
-  id: string;
-  name: string;
-  type: 'personal' | 'shared';
-  default_currency: string;
-  owner_id: string;
-  created_at: string;
-  updated_at: string;
-};
-
 export type Category = {
   id: string;
-  workspace_id: string;
   name: string;
   icon: string;
   color: string;
@@ -49,7 +43,6 @@ export type TransactionType = 'expense' | 'income' | 'transfer';
 
 export type Transaction = {
   id: string;
-  workspace_id: string;
   user_id: string;
   amount: number;
   currency: string;
@@ -68,7 +61,6 @@ export type Transaction = {
 
 export type RecurringExpense = {
   id: string;
-  workspace_id: string;
   name: string;
   amount: number;
   currency: string;
@@ -83,7 +75,6 @@ export type RecurringExpense = {
 
 export type Goal = {
   id: string;
-  workspace_id: string;
   name: string;
   target_amount: number;
   current_amount: number;

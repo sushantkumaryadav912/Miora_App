@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Target, Trash2, TrendingUp } from 'lucide-react-native';
+import { deleteDoc, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
-import { supabase } from '@/lib/supabase';
+import { userCollection, db } from '@/lib/firebase';
 import { formatMoney } from '@/lib/currencies';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -14,13 +15,14 @@ import type { Goal } from '@/types';
 const GOAL_COLORS = ['#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
 
 export function GoalsScreen() {
-  const { profile } = useAuth();
-  const { workspace, goals, refreshGoals } = useWorkspaceData();
+  const { profile, user } = useAuth();
+  const { goals, refreshGoals } = useWorkspaceData();
   const [showAdd, setShowAdd] = useState(false);
   const [contributingTo, setContributingTo] = useState<Goal | null>(null);
 
   async function handleDelete(id: string) {
-    await supabase.from('goals').delete().eq('id', id);
+    if (!user) return;
+    await deleteDoc(doc(db, 'users', user.uid, 'goals', id));
     refreshGoals();
   }
 
@@ -111,9 +113,9 @@ export function GoalsScreen() {
         </View>
       )}
 
-      {showAdd && workspace ? (
+      {showAdd ? (
         <AddGoalModal
-          workspaceId={workspace.id}
+          uid={user?.uid ?? ''}
           currency={profile?.currency ?? 'USD'}
           onClose={() => setShowAdd(false)}
           onSaved={() => { refreshGoals(); setShowAdd(false); }}
@@ -123,6 +125,7 @@ export function GoalsScreen() {
       {contributingTo ? (
         <ContributeModal
           goal={contributingTo}
+          uid={user?.uid ?? ''}
           currency={profile?.currency ?? 'USD'}
           onClose={() => setContributingTo(null)}
           onSaved={() => { refreshGoals(); setContributingTo(null); }}
@@ -132,8 +135,8 @@ export function GoalsScreen() {
   );
 }
 
-function AddGoalModal({ workspaceId, currency, onClose, onSaved }: {
-  workspaceId: string;
+function AddGoalModal({ uid, currency, onClose, onSaved }: {
+  uid: string;
   currency: string;
   onClose: () => void;
   onSaved: () => void;
@@ -146,14 +149,17 @@ function AddGoalModal({ workspaceId, currency, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
 
   async function handleSave() {
+    if (!uid) return;
     setSaving(true);
-    await supabase.from('goals').insert({
-      workspace_id: workspaceId,
+    const now = new Date().toISOString();
+    await addDoc(userCollection(uid, 'goals'), {
       name: name.trim(),
       target_amount: parseFloat(target) || 0,
       current_amount: parseFloat(current) || 0,
       monthly_contribution: parseFloat(monthly) || 0,
       color,
+      created_at: now,
+      updated_at: now,
     });
     setSaving(false);
     onSaved();
@@ -188,8 +194,9 @@ function AddGoalModal({ workspaceId, currency, onClose, onSaved }: {
   );
 }
 
-function ContributeModal({ goal, currency, onClose, onSaved }: {
+function ContributeModal({ goal, uid, currency, onClose, onSaved }: {
   goal: Goal;
+  uid: string;
   currency: string;
   onClose: () => void;
   onSaved: () => void;
@@ -200,7 +207,12 @@ function ContributeModal({ goal, currency, onClose, onSaved }: {
   async function handleSave() {
     setSaving(true);
     const newAmount = goal.current_amount + (parseFloat(amount) || 0);
-    await supabase.from('goals').update({ current_amount: newAmount }).eq('id', goal.id);
+    if (uid) {
+      await updateDoc(doc(db, 'users', uid, 'goals', goal.id), {
+        current_amount: newAmount,
+        updated_at: new Date().toISOString(),
+      });
+    }
     setSaving(false);
     onSaved();
   }

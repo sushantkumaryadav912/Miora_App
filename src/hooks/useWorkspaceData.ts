@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { getDocs, query, orderBy, limit, type QueryDocumentSnapshot } from 'firebase/firestore';
+import { userCollection } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
-import type { Transaction, Category, RecurringExpense, Goal, Workspace } from '@/types';
+import type { Transaction, Category, RecurringExpense, Goal } from '@/types';
+
+/** Helper — converts a Firestore DocumentSnapshot to a typed object with an id field */
+function snapToDoc<T>(doc: QueryDocumentSnapshot): T {
+  return { id: doc.id, ...(doc.data() as Omit<T, 'id'>) } as unknown as T;
+}
 
 export function useWorkspaceData() {
   const { user, profile } = useAuth();
-  const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [recurring, setRecurring] = useState<RecurringExpense[]>([]);
@@ -16,41 +21,45 @@ export function useWorkspaceData() {
     if (!user) return;
     setLoading(true);
 
-    const { data: wsMember } = await supabase
-      .from('workspace_members')
-      .select('workspace_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    try {
+      const uid = user.uid;
 
-    if (!wsMember) {
+      const [catsSnap, txnsSnap, recSnap, goalsSnap] = await Promise.all([
+        getDocs(query(userCollection(uid, 'categories'), orderBy('sort_order'))),
+        getDocs(query(userCollection(uid, 'transactions'), orderBy('date', 'desc'), limit(500))),
+        getDocs(query(userCollection(uid, 'recurring'), orderBy('next_due_date'))),
+        getDocs(query(userCollection(uid, 'goals'), orderBy('created_at'))),
+      ]);
+
+      const cats: Category[] = catsSnap.docs.map((d) => snapToDoc<Category>(d));
+
+      // Enrich transactions with category data
+      const catMap: Record<string, Category> = {};
+      cats.forEach((c) => { catMap[c.id] = c; });
+
+      const txns: Transaction[] = txnsSnap.docs.map((d) => {
+        const t = snapToDoc<Transaction>(d);
+        if (t.category_id) t.category = catMap[t.category_id] ?? null;
+        return t;
+      });
+
+      const recItems: RecurringExpense[] = recSnap.docs.map((d) => {
+        const r = snapToDoc<RecurringExpense>(d);
+        if (r.category_id) r.category = catMap[r.category_id] ?? null;
+        return r;
+      });
+
+      const goalItems: Goal[] = goalsSnap.docs.map((d) => snapToDoc<Goal>(d));
+
+      setCategories(cats);
+      setTransactions(txns);
+      setRecurring(recItems);
+      setGoals(goalItems);
+    } catch (err) {
+      console.error('useWorkspaceData: loadAll error', err);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const { data: ws } = await supabase
-      .from('workspaces')
-      .select('*')
-      .eq('id', wsMember.workspace_id)
-      .maybeSingle();
-
-    if (!ws) {
-      setLoading(false);
-      return;
-    }
-    setWorkspace(ws as Workspace);
-
-    const [cats, txns, rec, gls] = await Promise.all([
-      supabase.from('categories').select('*').eq('workspace_id', ws.id).order('sort_order'),
-      supabase.from('transactions').select('*, category:categories(*)').eq('workspace_id', ws.id).order('date', { ascending: false }).limit(500),
-      supabase.from('recurring_expenses').select('*, category:categories(*)').eq('workspace_id', ws.id).order('next_due_date'),
-      supabase.from('goals').select('*').eq('workspace_id', ws.id).order('created_at'),
-    ]);
-
-    setCategories((cats.data as Category[]) ?? []);
-    setTransactions((txns.data as Transaction[]) ?? []);
-    setRecurring((rec.data as RecurringExpense[]) ?? []);
-    setGoals((gls.data as Goal[]) ?? []);
-    setLoading(false);
   }, [user]);
 
   useEffect(() => {
@@ -58,48 +67,52 @@ export function useWorkspaceData() {
   }, [loadAll, profile?.onboarding_completed]);
 
   const refreshTransactions = useCallback(async () => {
-    if (!workspace) return;
-    const { data } = await supabase
-      .from('transactions')
-      .select('*, category:categories(*)')
-      .eq('workspace_id', workspace.id)
-      .order('date', { ascending: false })
-      .limit(500);
-    setTransactions((data as Transaction[]) ?? []);
-  }, [workspace]);
+    if (!user) return;
+    const uid = user.uid;
+    const catsSnap = await getDocs(userCollection(uid, 'categories'));
+    const cats: Category[] = catsSnap.docs.map((d) => snapToDoc<Category>(d));
+    const catMap: Record<string, Category> = {};
+    cats.forEach((c) => { catMap[c.id] = c; });
+
+    const snap = await getDocs(query(userCollection(uid, 'transactions'), orderBy('date', 'desc'), limit(500)));
+    const txns: Transaction[] = snap.docs.map((d) => {
+      const t = snapToDoc<Transaction>(d);
+      if (t.category_id) t.category = catMap[t.category_id] ?? null;
+      return t;
+    });
+    setTransactions(txns);
+  }, [user]);
 
   const refreshCategories = useCallback(async () => {
-    if (!workspace) return;
-    const { data } = await supabase
-      .from('categories')
-      .select('*')
-      .eq('workspace_id', workspace.id)
-      .order('sort_order');
-    setCategories((data as Category[]) ?? []);
-  }, [workspace]);
+    if (!user) return;
+    const snap = await getDocs(query(userCollection(user.uid, 'categories'), orderBy('sort_order')));
+    setCategories(snap.docs.map((d) => snapToDoc<Category>(d)));
+  }, [user]);
 
   const refreshRecurring = useCallback(async () => {
-    if (!workspace) return;
-    const { data } = await supabase
-      .from('recurring_expenses')
-      .select('*, category:categories(*)')
-      .eq('workspace_id', workspace.id)
-      .order('next_due_date');
-    setRecurring((data as RecurringExpense[]) ?? []);
-  }, [workspace]);
+    if (!user) return;
+    const uid = user.uid;
+    const catsSnap = await getDocs(userCollection(uid, 'categories'));
+    const cats: Category[] = catsSnap.docs.map((d) => snapToDoc<Category>(d));
+    const catMap: Record<string, Category> = {};
+    cats.forEach((c) => { catMap[c.id] = c; });
+
+    const snap = await getDocs(query(userCollection(uid, 'recurring'), orderBy('next_due_date')));
+    const recItems: RecurringExpense[] = snap.docs.map((d) => {
+      const r = snapToDoc<RecurringExpense>(d);
+      if (r.category_id) r.category = catMap[r.category_id] ?? null;
+      return r;
+    });
+    setRecurring(recItems);
+  }, [user]);
 
   const refreshGoals = useCallback(async () => {
-    if (!workspace) return;
-    const { data } = await supabase
-      .from('goals')
-      .select('*')
-      .eq('workspace_id', workspace.id)
-      .order('created_at');
-    setGoals((data as Goal[]) ?? []);
-  }, [workspace]);
+    if (!user) return;
+    const snap = await getDocs(query(userCollection(user.uid, 'goals'), orderBy('created_at')));
+    setGoals(snap.docs.map((d) => snapToDoc<Goal>(d)));
+  }, [user]);
 
   return {
-    workspace,
     categories,
     transactions,
     recurring,

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, SafeAreaView, Platform, StatusBar } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform, StatusBar } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Home, Receipt, Wallet, Target, User as UserIcon, Plus } from 'lucide-react-native';
 import { QuickSpend } from '@/components/QuickSpend';
 

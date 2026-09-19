@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Plus, Calendar, Pause, Play, Trash2 } from 'lucide-react-native';
+import { updateDoc, deleteDoc, addDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
-import { supabase } from '@/lib/supabase';
+import { userCollection, db } from '@/lib/firebase';
 import { formatMoney } from '@/lib/currencies';
 import { calculateBudgetSummary, calculateCategorySpending } from '@/lib/budget';
 import { getCategoryIcon, CATEGORY_ICONS, CATEGORY_COLORS } from '@/lib/categories';
@@ -14,8 +15,8 @@ import { Input } from '@/components/ui/Input';
 import type { Category, RecurringExpense } from '@/types';
 
 export function BudgetScreen() {
-  const { profile } = useAuth();
-  const { workspace, categories, transactions, recurring, refreshCategories, refreshRecurring } = useWorkspaceData();
+  const { profile, user } = useAuth();
+  const { categories, transactions, recurring, refreshCategories, refreshRecurring } = useWorkspaceData();
   const [editingCat, setEditingCat] = useState<Category | null>(null);
   const [showAddCat, setShowAddCat] = useState(false);
   const [showAddRecurring, setShowAddRecurring] = useState(false);
@@ -122,11 +123,13 @@ export function BudgetScreen() {
                 rec={rec}
                 currency={profile?.currency ?? 'USD'}
                 onToggle={async () => {
-                  await supabase.from('recurring_expenses').update({ is_paused: !rec.is_paused }).eq('id', rec.id);
+                  if (!user) return;
+                  await updateDoc(doc(db, 'users', user.uid, 'recurring', rec.id), { is_paused: !rec.is_paused });
                   refreshRecurring();
                 }}
                 onDelete={async () => {
-                  await supabase.from('recurring_expenses').delete().eq('id', rec.id);
+                  if (!user) return;
+                  await deleteDoc(doc(db, 'users', user.uid, 'recurring', rec.id));
                   refreshRecurring();
                 }}
               />
@@ -139,7 +142,7 @@ export function BudgetScreen() {
       {editingCat ? (
         <CategoryEditor
           category={editingCat}
-          workspaceId={workspace?.id ?? ''}
+          uid={user?.uid ?? ''}
           onClose={() => setEditingCat(null)}
           onSaved={() => { refreshCategories(); setEditingCat(null); }}
         />
@@ -149,16 +152,16 @@ export function BudgetScreen() {
       {showAddCat ? (
         <CategoryEditor
           category={null}
-          workspaceId={workspace?.id ?? ''}
+          uid={user?.uid ?? ''}
           onClose={() => setShowAddCat(false)}
           onSaved={() => { refreshCategories(); setShowAddCat(false); }}
         />
       ) : null}
 
       {/* Add Recurring Modal */}
-      {showAddRecurring && workspace ? (
+      {showAddRecurring ? (
         <AddRecurringModal
-          workspaceId={workspace.id}
+          uid={user?.uid ?? ''}
           categories={categories}
           currency={profile?.currency ?? 'USD'}
           onClose={() => setShowAddRecurring(false)}
@@ -210,9 +213,9 @@ function RecurringItem({ rec, currency, onToggle, onDelete }: {
   );
 }
 
-function CategoryEditor({ category, workspaceId, onClose, onSaved }: {
+function CategoryEditor({ category, uid, onClose, onSaved }: {
   category: Category | null;
-  workspaceId: string;
+  uid: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -223,27 +226,29 @@ function CategoryEditor({ category, workspaceId, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
 
   async function handleSave() {
+    if (!uid) return;
     setSaving(true);
+    const now = new Date().toISOString();
     const payload = {
-      workspace_id: workspaceId,
       name: name.trim(),
       icon,
       color,
       budget_limit: parseFloat(budget) || 0,
+      updated_at: now,
     };
     if (category) {
-      await supabase.from('categories').update(payload).eq('id', category.id);
+      await updateDoc(doc(db, 'users', uid, 'categories', category.id), payload);
     } else {
-      await supabase.from('categories').insert(payload);
+      await addDoc(userCollection(uid, 'categories'), { ...payload, sort_order: 999, created_at: now });
     }
     setSaving(false);
     onSaved();
   }
 
   async function handleDelete() {
-    if (!category) return;
+    if (!category || !uid) return;
     setSaving(true);
-    await supabase.from('categories').delete().eq('id', category.id);
+    await deleteDoc(doc(db, 'users', uid, 'categories', category.id));
     setSaving(false);
     onSaved();
   }
@@ -301,8 +306,8 @@ function CategoryEditor({ category, workspaceId, onClose, onSaved }: {
   );
 }
 
-function AddRecurringModal({ workspaceId, categories, currency, onClose, onSaved }: {
-  workspaceId: string;
+function AddRecurringModal({ uid, categories, currency, onClose, onSaved }: {
+  uid: string;
   categories: Category[];
   currency: string;
   onClose: () => void;
@@ -315,15 +320,19 @@ function AddRecurringModal({ workspaceId, categories, currency, onClose, onSaved
   const [saving, setSaving] = useState(false);
 
   async function handleSave() {
+    if (!uid) return;
     setSaving(true);
-    await supabase.from('recurring_expenses').insert({
-      workspace_id: workspaceId,
+    const now = new Date().toISOString();
+    await addDoc(userCollection(uid, 'recurring'), {
       name: name.trim(),
       amount: parseFloat(amount) || 0,
       currency,
       frequency,
       category_id: categoryId || null,
       next_due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      is_paused: false,
+      created_at: now,
+      updated_at: now,
     });
     setSaving(false);
     onSaved();

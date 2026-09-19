@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { supabase } from '@/lib/supabase';
+import { addDoc } from 'firebase/firestore';
+import { userCollection } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { formatMoney } from '@/lib/currencies';
@@ -26,7 +27,7 @@ const QUICK_AMOUNTS = [50, 100, 200, 500];
 
 export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const { user, profile } = useAuth();
-  const { workspace, categories, refreshTransactions } = useWorkspaceData();
+  const { categories, refreshTransactions } = useWorkspaceData();
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
   const [categoryId, setCategoryId] = useState<string>('');
@@ -35,31 +36,35 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const [success, setSuccess] = useState(false);
 
   async function handleSubmit() {
-    if (!user || !workspace || !profile) return;
+    if (!user || !profile) return;
     const amt = parseFloat(amount);
     if (!amt || amt <= 0) return;
 
     setSubmitting(true);
-    const { error } = await supabase.from('transactions').insert({
-      workspace_id: workspace.id,
-      user_id: user.id,
-      amount: amt,
-      currency: profile.currency,
-      type: 'expense',
-      category_id: categoryId || null,
-      merchant: merchant.trim() || null,
-      payment_method: paymentMethod,
-      source: 'manual',
-      date: new Date().toISOString(),
-    });
-
-    setSubmitting(false);
-
-    if (error) {
-      console.error('Failed to add transaction:', error.message);
+    const now = new Date().toISOString();
+    try {
+      await addDoc(userCollection(user.uid, 'transactions'), {
+        user_id: user.uid,
+        amount: amt,
+        currency: profile.currency,
+        type: 'expense',
+        category_id: categoryId || null,
+        merchant: merchant.trim() || null,
+        description: null,
+        payment_method: paymentMethod,
+        source: 'manual',
+        date: now,
+        notes: null,
+        created_at: now,
+        updated_at: now,
+      });
+    } catch (err) {
+      console.error('Failed to add transaction:', err);
+      setSubmitting(false);
       return;
     }
 
+    setSubmitting(false);
     setSuccess(true);
     setTimeout(() => {
       setSuccess(false);
