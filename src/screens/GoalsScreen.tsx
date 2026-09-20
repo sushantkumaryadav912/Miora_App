@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { Target, Trash2, TrendingUp } from 'lucide-react-native';
 import { deleteDoc, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import type { Goal } from '@/types';
 
-const GOAL_COLORS = ['#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
+const GOAL_COLORS = ['#007AFF', '#34C759', '#FF9500', '#AF52DE', '#FF2D55', '#5AC8FA'];
 
 export function GoalsScreen() {
   const { profile, user } = useAuth();
@@ -27,111 +27,121 @@ export function GoalsScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Goals</Text>
-        <Button size="sm" onPress={() => setShowAdd(true)}>
-          + New goal
-        </Button>
-      </View>
-
-      {goals.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Target size={36} color="#64748b" />
-          <Text style={styles.emptyTitle}>No goals yet</Text>
-          <Text style={styles.emptySubtitle}>Set savings goals and track your progress.</Text>
-          <Button size="sm" onPress={() => setShowAdd(true)} style={styles.emptyBtn}>
-            + Create a goal
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.container}
+    >
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Text style={styles.title}>Goals</Text>
+          <Button size="sm" onPress={() => setShowAdd(true)}>
+            + New goal
           </Button>
         </View>
-      ) : (
-        <View style={styles.goalsList}>
-          {goals.map((goal) => {
-            const percentage = goal.target_amount > 0 ? Math.min(100, (goal.current_amount / goal.target_amount) * 100) : 0;
-            const remaining = Math.max(0, goal.target_amount - goal.current_amount);
-            return (
-              <Card key={goal.id} padding="md">
-                <View style={styles.goalTopRow}>
-                  <View style={styles.goalTitleGroup}>
-                    <View style={[styles.goalIconCircle, { backgroundColor: goal.color + '25' }]}>
-                      <Target size={20} color={goal.color} />
+
+        {goals.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Target size={36} color="#8E8E93" />
+            <Text style={styles.emptyTitle}>No goals yet</Text>
+            <Text style={styles.emptySubtitle}>Set savings goals and track your progress.</Text>
+            <Button size="sm" onPress={() => setShowAdd(true)} style={styles.emptyBtn}>
+              + Create a goal
+            </Button>
+          </View>
+        ) : (
+          <View style={styles.goalsList}>
+            {goals.map((goal) => {
+              const percentage = goal.target_amount > 0 ? Math.min(100, (goal.current_amount / goal.target_amount) * 100) : 0;
+              const remaining = Math.max(0, goal.target_amount - goal.current_amount);
+              return (
+                <Card key={goal.id} padding="md">
+                  <View style={styles.goalTopRow}>
+                    <View style={styles.goalTitleGroup}>
+                      <View style={[styles.goalIconCircle, { backgroundColor: goal.color + '20' }]}>
+                        <Target size={20} color={goal.color} />
+                      </View>
+                      <View>
+                        <Text style={styles.goalName}>{goal.name}</Text>
+                        {goal.target_date ? (
+                          <Text style={styles.goalDate}>
+                            By {new Date(goal.target_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                          </Text>
+                        ) : null}
+                      </View>
                     </View>
-                    <View>
-                      <Text style={styles.goalName}>{goal.name}</Text>
-                      {goal.target_date ? (
-                        <Text style={styles.goalDate}>
-                          By {new Date(goal.target_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                        </Text>
-                      ) : null}
+                    <Pressable onPress={() => handleDelete(goal.id)} style={styles.deleteBtn}>
+                      <Trash2 size={16} color="#FF3B30" />
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.progressSection}>
+                    <View style={styles.amountsRow}>
+                      <Text style={styles.currentAmount}>
+                        {formatMoney(goal.current_amount, profile?.currency ?? 'USD')}
+                      </Text>
+                      <Text style={styles.targetAmount}>
+                        {formatMoney(goal.target_amount, profile?.currency ?? 'USD')}
+                      </Text>
+                    </View>
+                    <View style={styles.progressBarTrack}>
+                      <View
+                        style={[
+                          styles.progressBarFill,
+                          { width: `${percentage}%` as `${number}%`, backgroundColor: goal.color || '#34C759' },
+                        ]}
+                      />
+                    </View>
+                    <View style={styles.progressFooter}>
+                      <Text style={styles.percentText}>{Math.round(percentage)}% complete</Text>
+                      <Text style={styles.remainingText}>
+                        {formatMoney(remaining, profile?.currency ?? 'USD')} to go
+                      </Text>
                     </View>
                   </View>
-                  <Pressable onPress={() => handleDelete(goal.id)} style={styles.deleteBtn}>
-                    <Trash2 size={16} color="#ef4444" />
-                  </Pressable>
-                </View>
 
-                <View style={styles.progressSection}>
-                  <View style={styles.amountsRow}>
-                    <Text style={styles.currentAmount}>
-                      {formatMoney(goal.current_amount, profile?.currency ?? 'USD')}
-                    </Text>
-                    <Text style={styles.targetAmount}>
-                      {formatMoney(goal.target_amount, profile?.currency ?? 'USD')}
-                    </Text>
-                  </View>
-                  <View style={styles.progressBarTrack}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        { width: `${percentage}%` as `${number}%`, backgroundColor: goal.color || '#34d399' },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.progressFooter}>
-                    <Text style={styles.percentText}>{Math.round(percentage)}% complete</Text>
-                    <Text style={styles.remainingText}>
-                      {formatMoney(remaining, profile?.currency ?? 'USD')} to go
-                    </Text>
-                  </View>
-                </View>
+                  {goal.monthly_contribution > 0 ? (
+                    <View style={styles.monthlyRow}>
+                      <TrendingUp size={14} color="#34C759" />
+                      <Text style={styles.monthlyText}>
+                        {formatMoney(goal.monthly_contribution, profile?.currency ?? 'USD')}/month
+                      </Text>
+                    </View>
+                  ) : null}
 
-                {goal.monthly_contribution > 0 ? (
-                  <View style={styles.monthlyRow}>
-                    <TrendingUp size={12} color="#34d399" />
-                    <Text style={styles.monthlyText}>
-                      {formatMoney(goal.monthly_contribution, profile?.currency ?? 'USD')}/month
-                    </Text>
-                  </View>
-                ) : null}
+                  <Button size="sm" variant="secondary" fullWidth onPress={() => setContributingTo(goal)}>
+                    + Add contribution
+                  </Button>
+                </Card>
+              );
+            })}
+          </View>
+        )}
 
-                <Button size="sm" variant="secondary" fullWidth onPress={() => setContributingTo(goal)}>
-                  + Add contribution
-                </Button>
-              </Card>
-            );
-          })}
-        </View>
-      )}
+        {showAdd ? (
+          <AddGoalModal
+            uid={user?.uid ?? ''}
+            currency={profile?.currency ?? 'USD'}
+            onClose={() => setShowAdd(false)}
+            onSaved={() => { refreshGoals(); setShowAdd(false); }}
+          />
+        ) : null}
 
-      {showAdd ? (
-        <AddGoalModal
-          uid={user?.uid ?? ''}
-          currency={profile?.currency ?? 'USD'}
-          onClose={() => setShowAdd(false)}
-          onSaved={() => { refreshGoals(); setShowAdd(false); }}
-        />
-      ) : null}
-
-      {contributingTo ? (
-        <ContributeModal
-          goal={contributingTo}
-          uid={user?.uid ?? ''}
-          currency={profile?.currency ?? 'USD'}
-          onClose={() => setContributingTo(null)}
-          onSaved={() => { refreshGoals(); setContributingTo(null); }}
-        />
-      ) : null}
-    </ScrollView>
+        {contributingTo ? (
+          <ContributeModal
+            goal={contributingTo}
+            uid={user?.uid ?? ''}
+            currency={profile?.currency ?? 'USD'}
+            onClose={() => setContributingTo(null)}
+            onSaved={() => { refreshGoals(); setContributingTo(null); }}
+          />
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -242,12 +252,13 @@ function ContributeModal({ goal, uid, currency, onClose, onSaved }: {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
   },
   content: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
+    gap: 14,
   },
   header: {
     flexDirection: 'row',
@@ -255,9 +266,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '800',
-    color: '#f8fafc',
+    color: '#1C1C1E',
+    letterSpacing: -0.4,
   },
   emptyContainer: {
     paddingVertical: 48,
@@ -267,12 +279,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
     marginTop: 8,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#64748b',
+    color: '#8E8E93',
     textAlign: 'center',
   },
   emptyBtn: {
@@ -300,13 +312,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   goalName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   goalDate: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#8E8E93',
     marginTop: 2,
   },
   deleteBtn: {
@@ -323,15 +335,15 @@ const styles = StyleSheet.create({
   currentAmount: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   targetAmount: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   progressBarTrack: {
     height: 8,
-    backgroundColor: '#334155',
+    backgroundColor: '#E5E5EA',
     borderRadius: 4,
     overflow: 'hidden',
   },
@@ -345,11 +357,11 @@ const styles = StyleSheet.create({
   },
   percentText: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   remainingText: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   monthlyRow: {
     flexDirection: 'row',
@@ -360,7 +372,7 @@ const styles = StyleSheet.create({
   monthlyText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#34d399',
+    color: '#34C759',
   },
   modalForm: {
     gap: 12,
@@ -371,7 +383,7 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#94a3b8',
+    color: '#3C3C43',
   },
   colorsRow: {
     flexDirection: 'row',
@@ -384,7 +396,7 @@ const styles = StyleSheet.create({
   },
   colorSelected: {
     borderWidth: 2,
-    borderColor: '#ffffff',
+    borderColor: '#1C1C1E',
   },
   contribCenter: {
     alignItems: 'center',
@@ -392,12 +404,12 @@ const styles = StyleSheet.create({
   },
   contribLabel: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   contribCurrent: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#f8fafc',
+    color: '#1C1C1E',
     marginTop: 4,
   },
 });

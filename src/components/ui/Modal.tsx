@@ -9,10 +9,13 @@ type ModalProps = {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  heightPercent?: string;
 };
 
-export function Modal({ open, onClose, title, children, footer }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, heightPercent }: ModalProps) {
   if (!open) return null;
+
+  const contentStyleOverrides = heightPercent ? { height: heightPercent as `${number}%` | string, maxHeight: heightPercent as `${number}%` | string } : undefined;
 
   return (
     <RNModal
@@ -26,16 +29,22 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
         style={styles.overlay}
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.content}>
+        <View style={[styles.content, contentStyleOverrides]}>
+          <View style={styles.handleBar} />
           {title ? (
             <View style={styles.header}>
               <Text style={styles.title}>{title}</Text>
               <Pressable onPress={onClose} style={styles.closeButton}>
-                <X size={20} color="#94a3b8" />
+                <X size={18} color="#6E6E73" />
               </Pressable>
             </View>
           ) : null}
-          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+          <ScrollView
+            style={[styles.body, heightPercent ? { maxHeight: undefined, flex: 1 } : undefined]}
+            contentContainerStyle={styles.bodyContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
             {children}
           </ScrollView>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -49,7 +58,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
   backdrop: {
     position: 'absolute',
@@ -59,34 +68,49 @@ const styles = StyleSheet.create({
     right: 0,
   },
   content: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '85%',
+    maxHeight: '88%',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E5EA',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  handleBar: {
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#D1D1D6',
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 4,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#1e293b',
+    borderBottomColor: '#F2F2F7',
   },
   title: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#f8fafc',
+    fontWeight: '700',
+    color: '#1C1C1E',
+    letterSpacing: -0.3,
   },
   closeButton: {
     padding: 6,
-    borderRadius: 8,
-    backgroundColor: '#1e293b',
+    borderRadius: 16,
+    backgroundColor: '#F2F2F7',
   },
   body: {
-    maxHeight: 400,
+    maxHeight: 450,
   },
   bodyContent: {
     paddingHorizontal: 20,
@@ -94,9 +118,9 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: '#1e293b',
-    backgroundColor: '#0f172a',
+    borderTopColor: '#F2F2F7',
+    backgroundColor: '#FFFFFF',
   },
 });

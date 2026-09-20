@@ -59,13 +59,17 @@ export type Transaction = {
   category?: Category | null;
 };
 
+export type RecurringFrequency = 'weekly' | '28_days' | 'monthly' | 'yearly';
+
 export type RecurringExpense = {
   id: string;
   name: string;
   amount: number;
   currency: string;
-  frequency: 'weekly' | 'monthly' | 'yearly';
+  frequency: RecurringFrequency;
   category_id: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   next_due_date: string;
   is_paused: boolean;
   created_at: string;

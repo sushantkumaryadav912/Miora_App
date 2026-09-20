@@ -14,7 +14,7 @@ type InputProps = Omit<TextInputProps, 'onChangeText'> & {
 };
 
 export const Input = forwardRef<TextInput, InputProps>(
-  ({ label, error, leftIcon, rightIcon, hint, containerStyle, style, onChangeText, onChange, type, placeholderTextColor = '#64748b', ...props }, ref) => {
+  ({ label, error, leftIcon, rightIcon, hint, containerStyle, style, onChangeText, onChange, type, placeholderTextColor = '#8E8E93', ...props }, ref) => {
     // Map HTML input types to React Native keyboard types
     const keyboardType = props.keyboardType || (type === 'number' ? 'numeric' : type === 'email' ? 'email-address' : 'default');
     const secureTextEntry = props.secureTextEntry || type === 'password';
@@ -64,25 +64,26 @@ Input.displayName = 'Input';
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#94a3b8',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#3C3C43',
     marginBottom: 6,
+    letterSpacing: -0.1,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1e293b',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E5EA',
     overflow: 'hidden',
   },
   inputError: {
-    borderColor: '#f87171',
+    borderColor: '#FF3B30',
   },
   leftIcon: {
     paddingLeft: 12,
@@ -92,10 +93,10 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 15,
-    color: '#f8fafc',
+    fontSize: 16,
+    color: '#1C1C1E',
   },
   inputWithLeftIcon: {
     paddingLeft: 8,
@@ -105,12 +106,12 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12,
-    color: '#ef4444',
+    color: '#FF3B30',
     marginTop: 4,
   },
   hintText: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#6E6E73',
     marginTop: 4,
   },
 });

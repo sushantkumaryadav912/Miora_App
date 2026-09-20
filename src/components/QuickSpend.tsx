@@ -9,6 +9,7 @@ import { formatMoney } from '@/lib/currencies';
 import { getCategoryIcon } from '@/lib/categories';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { sendNotification } from '@/lib/notifications';
 import type { PaymentMethod } from '@/types';
 
 type QuickSpendProps = {
@@ -58,6 +59,11 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
         created_at: now,
         updated_at: now,
       });
+
+      sendNotification(
+        'Expense Logged 💳',
+        `Recorded ${formatMoney(amt, profile.currency)}${merchant.trim() ? ' at ' + merchant.trim() : ''}`
+      );
     } catch (err) {
       console.error('Failed to add transaction:', err);
       setSubmitting(false);
@@ -89,7 +95,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
       {success ? (
         <View style={styles.successContainer}>
           <View style={styles.successIconCircle}>
-            <Check color="#4ade80" size={32} />
+            <Check color="#34C759" size={32} />
           </View>
           <Text style={styles.successTitle}>Expense logged</Text>
           <Text style={styles.successSubtitle}>
@@ -105,7 +111,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
               <TextInput
                 keyboardType="numeric"
                 placeholder="0"
-                placeholderTextColor="#64748b"
+                placeholderTextColor="#8E8E93"
                 value={amount}
                 onChangeText={setAmount}
                 style={styles.amountInput}
@@ -128,7 +134,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
           {/* Merchant */}
           <TextInput
             placeholder="What did you buy? (optional)"
-            placeholderTextColor="#64748b"
+            placeholderTextColor="#8E8E93"
             value={merchant}
             onChangeText={setMerchant}
             style={styles.input}
@@ -147,10 +153,10 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
                     onPress={() => setCategoryId(selected ? '' : cat.id)}
                     style={[styles.gridItem, selected && styles.gridItemSelected]}
                   >
-                    <View style={[styles.categoryIconCircle, { backgroundColor: cat.color + '25' }]}>
+                    <View style={[styles.categoryIconCircle, { backgroundColor: cat.color + '20' }]}>
                       <Icon size={16} color={cat.color} />
                     </View>
-                    <Text style={styles.gridItemLabel} numberOfLines={1}>
+                    <Text style={[styles.gridItemLabel, selected && styles.gridItemLabelSelected]} numberOfLines={1}>
                       {cat.name}
                     </Text>
                   </Pressable>
@@ -208,19 +214,19 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#14532d',
+    backgroundColor: '#E7F9ED',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
   successTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#f8fafc',
+    fontWeight: '700',
+    color: '#1C1C1E',
   },
   successSubtitle: {
     fontSize: 14,
-    color: '#94a3b8',
+    color: '#8E8E93',
     marginTop: 4,
   },
   amountSection: {
@@ -234,14 +240,14 @@ const styles = StyleSheet.create({
   },
   currencySymbol: {
     fontSize: 28,
-    fontWeight: 'bold',
-    color: '#64748b',
+    fontWeight: '700',
+    color: '#8E8E93',
     marginRight: 4,
   },
   amountInput: {
     fontSize: 40,
     fontWeight: '800',
-    color: '#f8fafc',
+    color: '#1C1C1E',
     minWidth: 120,
     textAlign: 'center',
   },
@@ -251,33 +257,35 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   quickAmountBtn: {
-    backgroundColor: '#1e293b',
+    backgroundColor: '#F2F2F7',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
   },
   quickAmountText: {
     fontSize: 12,
-    fontWeight: '500',
-    color: '#94a3b8',
+    fontWeight: '600',
+    color: '#007AFF',
   },
   input: {
-    backgroundColor: '#1e293b',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E5EA',
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    fontSize: 14,
-    color: '#f8fafc',
+    fontSize: 15,
+    color: '#1C1C1E',
   },
   section: {
     marginTop: 4,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#94a3b8',
+    color: '#3C3C43',
     marginBottom: 8,
   },
   grid: {
@@ -289,17 +297,17 @@ const styles = StyleSheet.create({
     width: '23%',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1e293b',
+    backgroundColor: '#F2F2F7',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E5EA',
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 4,
     gap: 4,
   },
   gridItemSelected: {
-    borderColor: '#38bdf8',
-    backgroundColor: '#0c4a6e',
+    borderColor: '#007AFF',
+    backgroundColor: '#EAF3FF',
   },
   categoryIconCircle: {
     width: 32,
@@ -311,31 +319,36 @@ const styles = StyleSheet.create({
   gridItemLabel: {
     fontSize: 10,
     fontWeight: '500',
-    color: '#94a3b8',
+    color: '#8E8E93',
     textAlign: 'center',
+  },
+  gridItemLabelSelected: {
+    color: '#007AFF',
+    fontWeight: '600',
   },
   pmGridItem: {
     flex: 1,
     minWidth: '22%',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1e293b',
+    backgroundColor: '#F2F2F7',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E5EA',
     borderRadius: 12,
     paddingVertical: 10,
   },
   pmGridItemSelected: {
-    borderColor: '#38bdf8',
-    backgroundColor: '#0c4a6e',
+    borderColor: '#007AFF',
+    backgroundColor: '#EAF3FF',
   },
   pmText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#94a3b8',
+    fontWeight: '500',
+    color: '#8E8E93',
   },
   pmTextSelected: {
-    color: '#38bdf8',
+    color: '#007AFF',
+    fontWeight: '600',
   },
 });
 

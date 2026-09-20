@@ -18,23 +18,23 @@ type ButtonProps = {
 
 // Defined before the component to avoid Hermes/Metro TDZ ReferenceError
 const variantStyles: Record<Variant, ViewStyle> = {
-  primary: { backgroundColor: '#0284c7' },
-  secondary: { backgroundColor: '#334155' },
+  primary: { backgroundColor: '#007AFF' },
+  secondary: { backgroundColor: '#E5E5EA' },
   ghost: { backgroundColor: 'transparent' },
-  danger: { backgroundColor: '#ef4444' },
+  danger: { backgroundColor: '#FF3B30' },
 };
 
 const sizeStyles: Record<Size, ViewStyle> = {
-  sm: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  sm: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   md: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 },
-  lg: { paddingHorizontal: 20, paddingVertical: 16, borderRadius: 16 },
+  lg: { paddingHorizontal: 20, paddingVertical: 14, borderRadius: 14 },
 };
 
 const textVariantStyles: Record<Variant, TextStyle> = {
-  primary: { color: '#ffffff' },
-  secondary: { color: '#f8fafc' },
-  ghost: { color: '#94a3b8' },
-  danger: { color: '#ffffff' },
+  primary: { color: '#FFFFFF', fontWeight: '600' },
+  secondary: { color: '#1C1C1E', fontWeight: '600' },
+  ghost: { color: '#007AFF', fontWeight: '600' },
+  danger: { color: '#FFFFFF', fontWeight: '600' },
 };
 
 export function Button({
@@ -63,7 +63,7 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? '#ffffff' : '#38bdf8'} />
+        <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : '#007AFF'} />
       ) : typeof children === 'string' || typeof children === 'number' ? (
         <Text style={[styles.text, textVariantStyles[variant], textStyle]}>
           {children}

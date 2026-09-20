@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { Search, Receipt, Trash2 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
@@ -53,78 +53,88 @@ export function ActivityScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Activity</Text>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.container}
+    >
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.title}>Activity</Text>
 
-      <Input
-        placeholder="Search transactions..."
-        value={search}
-        onChangeText={setSearch}
-        leftIcon={<Search size={18} color="#64748b" />}
-      />
+        <Input
+          placeholder="Search transactions..."
+          value={search}
+          onChangeText={setSearch}
+          leftIcon={<Search size={18} color="#8E8E93" />}
+        />
 
-      {/* Filter pills */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
-        <FilterPill active={filter === 'all'} onClick={() => setFilter('all')}>All</FilterPill>
-        <FilterPill active={filter === 'expense'} onClick={() => setFilter('expense')}>Expenses</FilterPill>
-        <FilterPill active={filter === 'income'} onClick={() => setFilter('income')}>Income</FilterPill>
-        {categories.map((cat) => (
-          <FilterPill
-            key={cat.id}
-            active={activeCategory === cat.id}
-            onClick={() => setActiveCategory(activeCategory === cat.id ? null : cat.id)}
-          >
-            {cat.name}
-          </FilterPill>
-        ))}
-      </ScrollView>
-
-      {filtered.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Receipt size={36} color="#64748b" />
-          <Text style={styles.emptyTitle}>No transactions found</Text>
-          <Text style={styles.emptySubtitle}>Try adjusting filters or log a new expense with +.</Text>
-        </View>
-      ) : (
-        <View style={styles.groupsList}>
-          {grouped.map(([dateLabel, items]) => (
-            <View key={dateLabel} style={styles.groupItem}>
-              <Text style={styles.dateLabel}>{dateLabel}</Text>
-              <Card padding="none">
-                {items.map((txn, i) => {
-                  const Icon = txn.category ? getCategoryIcon(txn.category.icon) : Receipt;
-                  const isIncome = txn.type === 'income';
-                  return (
-                    <View key={txn.id} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
-                      <View style={[styles.txnIconCircle, { backgroundColor: (txn.category?.color || '#38bdf8') + '25' }]}>
-                        <Icon size={18} color={txn.category?.color || '#38bdf8'} />
-                      </View>
-                      <View style={styles.txnDetails}>
-                        <Text style={styles.txnTitle} numberOfLines={1}>
-                          {txn.merchant || txn.description || (isIncome ? 'Income' : 'Expense')}
-                        </Text>
-                        <Text style={styles.txnMeta}>
-                          {txn.category?.name ?? 'Uncategorized'}
-                          {txn.payment_method ? ` • ${txn.payment_method.toUpperCase()}` : ''}
-                        </Text>
-                      </View>
-                      <View style={styles.txnRight}>
-                        <Text style={[styles.txnAmount, isIncome && styles.incomeText]}>
-                          {isIncome ? '+' : '-'}{formatMoney(txn.amount, profile?.currency ?? 'USD')}
-                        </Text>
-                        <Pressable onPress={() => handleDelete(txn.id)} style={styles.deleteBtn}>
-                          <Trash2 size={16} color="#ef4444" />
-                        </Pressable>
-                      </View>
-                    </View>
-                  );
-                })}
-              </Card>
-            </View>
+        {/* Filter pills */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
+          <FilterPill active={filter === 'all'} onClick={() => setFilter('all')}>All</FilterPill>
+          <FilterPill active={filter === 'expense'} onClick={() => setFilter('expense')}>Expenses</FilterPill>
+          <FilterPill active={filter === 'income'} onClick={() => setFilter('income')}>Income</FilterPill>
+          {categories.map((cat) => (
+            <FilterPill
+              key={cat.id}
+              active={activeCategory === cat.id}
+              onClick={() => setActiveCategory(activeCategory === cat.id ? null : cat.id)}
+            >
+              {cat.name}
+            </FilterPill>
           ))}
-        </View>
-      )}
-    </ScrollView>
+        </ScrollView>
+
+        {filtered.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Receipt size={36} color="#8E8E93" />
+            <Text style={styles.emptyTitle}>No transactions found</Text>
+            <Text style={styles.emptySubtitle}>Try adjusting filters or log a new expense with +.</Text>
+          </View>
+        ) : (
+          <View style={styles.groupsList}>
+            {grouped.map(([dateLabel, items]) => (
+              <View key={dateLabel} style={styles.groupItem}>
+                <Text style={styles.dateLabel}>{dateLabel}</Text>
+                <Card padding="none">
+                  {items.map((txn, i) => {
+                    const Icon = txn.category ? getCategoryIcon(txn.category.icon) : Receipt;
+                    const isIncome = txn.type === 'income';
+                    return (
+                      <View key={txn.id} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
+                        <View style={[styles.txnIconCircle, { backgroundColor: (txn.category?.color || '#007AFF') + '20' }]}>
+                          <Icon size={18} color={txn.category?.color || '#007AFF'} />
+                        </View>
+                        <View style={styles.txnDetails}>
+                          <Text style={styles.txnTitle} numberOfLines={1}>
+                            {txn.merchant || txn.description || (isIncome ? 'Income' : 'Expense')}
+                          </Text>
+                          <Text style={styles.txnMeta}>
+                            {txn.category?.name ?? 'Uncategorized'}
+                            {txn.payment_method ? ` • ${txn.payment_method.toUpperCase()}` : ''}
+                          </Text>
+                        </View>
+                        <View style={styles.txnRight}>
+                          <Text style={[styles.txnAmount, isIncome && styles.incomeText]}>
+                            {isIncome ? '+' : '-'}{formatMoney(txn.amount, profile?.currency ?? 'USD')}
+                          </Text>
+                          <Pressable onPress={() => handleDelete(txn.id)} style={styles.deleteBtn}>
+                            <Trash2 size={16} color="#FF3B30" />
+                          </Pressable>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </Card>
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -142,42 +152,44 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
   },
   content: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
+    gap: 14,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '800',
-    color: '#f8fafc',
+    color: '#1C1C1E',
+    letterSpacing: -0.4,
   },
   pillsRow: {
     flexDirection: 'row',
     gap: 8,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   pill: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#1e293b',
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E5EA',
   },
   pillActive: {
-    backgroundColor: '#0284c7',
-    borderColor: '#0284c7',
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF',
   },
   pillText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   pillTextActive: {
-    color: '#ffffff',
+    color: '#FFFFFF',
     fontWeight: '600',
   },
   emptyContainer: {
@@ -188,12 +200,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
     marginTop: 8,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#64748b',
+    color: '#8E8E93',
     textAlign: 'center',
   },
   groupsList: {
@@ -203,9 +215,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dateLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#64748b',
+    color: '#8E8E93',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     paddingHorizontal: 4,
@@ -219,7 +231,7 @@ const styles = StyleSheet.create({
   },
   txnBorder: {
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#E5E5EA',
   },
   txnIconCircle: {
     width: 36,
@@ -232,13 +244,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   txnTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   txnMeta: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#8E8E93',
     marginTop: 2,
   },
   txnRight: {
@@ -247,14 +259,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   txnAmount: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   incomeText: {
-    color: '#34d399',
+    color: '#34C759',
   },
   deleteBtn: {
-    padding: 4,
+    padding: 6,
   },
 });

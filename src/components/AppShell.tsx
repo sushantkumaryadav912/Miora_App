@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Home, Receipt, Wallet, Target, User as UserIcon, Plus } from 'lucide-react-native';
+import { Home, Receipt, Wallet, Target, Plus } from 'lucide-react-native';
 import { QuickSpend } from '@/components/QuickSpend';
 
 type Tab = 'dashboard' | 'activity' | 'budget' | 'goals' | 'profile';
@@ -17,38 +17,39 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: 'activity', label: 'Activity', icon: Receipt },
   { key: 'budget', label: 'Budget', icon: Wallet },
   { key: 'goals', label: 'Goals', icon: Target },
-  { key: 'profile', label: 'Profile', icon: UserIcon },
 ];
 
 export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
   const [quickSpendOpen, setQuickSpendOpen] = useState(false);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0f172a" />
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F2F2F7" translucent={false} />
       <View style={styles.mainContent}>
         {children}
       </View>
 
-      {/* Bottom navigation bar */}
-      <View style={styles.navBar}>
-        {TABS.slice(0, 2).map((tab) => (
-          <NavButton key={tab.key} tab={tab} active={activeTab === tab.key} onClick={() => onTabChange(tab.key)} />
-        ))}
+      {/* Floating iPhone-style Pill Navigation Bar */}
+      <View style={styles.navWrapper}>
+        <View style={styles.floatingNavBar}>
+          {TABS.slice(0, 2).map((tab) => (
+            <NavButton key={tab.key} tab={tab} active={activeTab === tab.key} onClick={() => onTabChange(tab.key)} />
+          ))}
 
-        {/* Center FAB */}
-        <View style={styles.fabContainer}>
-          <Pressable
-            onPress={() => setQuickSpendOpen(true)}
-            style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-          >
-            <Plus size={26} color="#ffffff" strokeWidth={2.5} />
-          </Pressable>
+          {/* Center Plus FAB */}
+          <View style={styles.fabContainer}>
+            <Pressable
+              onPress={() => setQuickSpendOpen(true)}
+              style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+            >
+              <Plus size={24} color="#FFFFFF" strokeWidth={2.8} />
+            </Pressable>
+          </View>
+
+          {TABS.slice(2, 4).map((tab) => (
+            <NavButton key={tab.key} tab={tab} active={activeTab === tab.key} onClick={() => onTabChange(tab.key)} />
+          ))}
         </View>
-
-        {TABS.slice(2).map((tab) => (
-          <NavButton key={tab.key} tab={tab} active={activeTab === tab.key} onClick={() => onTabChange(tab.key)} />
-        ))}
       </View>
 
       <QuickSpend open={quickSpendOpen} onClose={() => setQuickSpendOpen(false)} />
@@ -58,12 +59,23 @@ export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
 
 function NavButton({ tab, active, onClick }: { tab: { key: Tab; label: string; icon: typeof Home }; active: boolean; onClick: () => void }) {
   const Icon = tab.icon;
-  const color = active ? '#38bdf8' : '#64748b';
+  const color = active ? '#007AFF' : '#8E8E93';
 
   return (
-    <Pressable onPress={onClick} style={styles.navButton}>
-      <Icon size={22} color={color} strokeWidth={active ? 2.5 : 2} />
-      <Text style={[styles.navText, { color }]}>{tab.label}</Text>
+    <Pressable
+      onPress={onClick}
+      style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
+    >
+      <View style={[styles.itemContainer, active && styles.glassActiveItem]}>
+        <Icon size={19} color={color} strokeWidth={active ? 2.4 : 1.8} />
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={[styles.navText, { color, fontWeight: active ? '700' : '500' }]}
+        >
+          {tab.label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -71,58 +83,95 @@ function NavButton({ tab, active, onClick }: { tab: { key: Tab; label: string; i
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    backgroundColor: '#F2F2F7',
   },
   mainContent: {
     flex: 1,
   },
-  navBar: {
+  navWrapper: {
+    paddingHorizontal: 16,
+    paddingBottom: Platform.OS === 'ios' ? 8 : 12,
+    backgroundColor: 'transparent',
+  },
+  floatingNavBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    height: 64,
-    backgroundColor: '#1e293b',
-    borderTopWidth: 1,
-    borderTopColor: '#334155',
-    paddingHorizontal: 8,
-    position: 'relative',
+    justifyContent: 'space-between',
+    height: 66,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 33,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    // iPhone floating pill shadow
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
+    elevation: 10,
   },
   navButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingHorizontal: 2,
+  },
+  navButtonPressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.96 }],
+  },
+  itemContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 22,
+    width: '92%',
+    maxWidth: 72,
+  },
+  // Glassmorphic active item style - perfectly rounded and fitted
+  glassActiveItem: {
+    backgroundColor: 'rgba(0, 122, 255, 0.1)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(0, 122, 255, 0.28)',
+    borderTopColor: 'rgba(255, 255, 255, 0.95)',
+    borderLeftColor: 'rgba(255, 255, 255, 0.85)',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 3,
+    borderRadius: 22,
   },
   navText: {
     fontSize: 10,
-    fontWeight: '500',
     marginTop: 2,
+    letterSpacing: -0.2,
+    textAlign: 'center',
   },
   fabContainer: {
-    width: 60,
+    width: 56,
     alignItems: 'center',
     justifyContent: 'center',
   },
   fab: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#0284c7',
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#007AFF',
     alignItems: 'center',
     justifyContent: 'center',
-    top: -16,
-    shadowColor: '#0284c7',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 6,
-    borderWidth: 3,
-    borderColor: '#0f172a',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 8,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   fabPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.95 }],
+    opacity: 0.88,
+    transform: [{ scale: 0.92 }],
   },
 });
 

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt } from 'lucide-react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { calculateBudgetSummary, calculateCategorySpending, getSpendingInsights } from '@/lib/budget';
@@ -10,7 +10,7 @@ import { getCategoryIcon } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
 
 type DashboardProps = {
-  onNavigate: (tab: 'activity' | 'budget' | 'goals') => void;
+  onNavigate: (tab: 'activity' | 'budget' | 'goals' | 'profile') => void;
 };
 
 export function Dashboard({ onNavigate }: DashboardProps) {
@@ -47,187 +47,218 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     : 0;
   const overBudget = summary.spent > (summary.monthlyTotal - summary.protectedMoney - summary.committedMoney);
 
+  // Extract initials for iOS style profile avatar
+  const initials = profile.display_name
+    ? profile.display_name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+    : 'U';
+
+  const avatarBg = (profile.photo_url && profile.photo_url.startsWith('#'))
+    ? profile.photo_url
+    : '#007AFF';
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.greeting}>{getGreeting()},</Text>
-        <Text style={styles.name}>{profile.display_name}</Text>
-      </View>
-
-      {/* Safe to Spend Hero Card */}
-      <View style={styles.heroCard}>
-        <View style={styles.heroTopRow}>
-          <Text style={styles.heroLabel}>Safe to Spend</Text>
-          <View style={styles.heroBadge}>
-            <Text style={styles.heroBadgeText}>{getCurrentMonthName()}</Text>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.container}
+    >
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header with Profile Icon beside Greeting */}
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.greeting}>{getGreeting()},</Text>
+            <Text style={styles.name}>{profile.display_name}</Text>
           </View>
-        </View>
-        <Text style={styles.heroAmount}>
-          {formatMoney(summary.safeToSpend, profile.currency)}
-        </Text>
-        <View style={styles.heroMetaRow}>
-          <View style={styles.heroMetaItem}>
-            <Calendar size={14} color="#e0f2fe" />
-            <Text style={styles.heroMetaText}>
-              {formatMoney(Math.round(summary.dailySafeSpending), profile.currency)}/day
-            </Text>
-          </View>
-          <Text style={styles.heroMetaDot}>•</Text>
-          <Text style={styles.heroMetaText}>{summary.daysRemaining} days left</Text>
-        </View>
-      </View>
-
-      {/* Financial Breakdown Grid */}
-      <View style={styles.grid}>
-        <MiniStat
-          icon={<TrendingUp size={16} color="#38bdf8" />}
-          label="Monthly"
-          value={formatMoneyShort(summary.monthlyTotal, profile.currency)}
-          color="#38bdf8"
-          bg="#0c4a6e"
-        />
-        <MiniStat
-          icon={<PiggyBank size={16} color="#34d399" />}
-          label="Protected"
-          value={formatMoneyShort(summary.protectedMoney, profile.currency)}
-          color="#34d399"
-          bg="#064e3b"
-        />
-        <MiniStat
-          icon={<Calendar size={16} color="#fbbf24" />}
-          label="Committed"
-          value={formatMoneyShort(summary.committedMoney, profile.currency)}
-          color="#fbbf24"
-          bg="#78350f"
-        />
-        <MiniStat
-          icon={<TrendingDown size={16} color={overBudget ? '#f87171' : '#94a3b8'} />}
-          label="Spent"
-          value={formatMoneyShort(summary.spent, profile.currency)}
-          color={overBudget ? '#f87171' : '#94a3b8'}
-          bg="#1e293b"
-        />
-      </View>
-
-      {/* Monthly Progress */}
-      <Card padding="md">
-        <View style={styles.progressHeader}>
-          <Text style={styles.progressTitle}>Monthly spending</Text>
-          <Text style={styles.progressPercent}>{Math.round(spentPercentage)}%</Text>
-        </View>
-        <View style={styles.progressBarTrack}>
-          <View
-            style={[
-              styles.progressBarFill,
-              { width: `${spentPercentage}%` as `${number}%` },
-              overBudget && { backgroundColor: '#ef4444' },
+          <Pressable
+            onPress={() => onNavigate('profile')}
+            style={({ pressed }) => [
+              styles.profileAvatar,
+              { backgroundColor: avatarBg, shadowColor: avatarBg },
+              pressed && styles.profileAvatarPressed,
             ]}
+          >
+            <Text style={styles.avatarText}>{initials}</Text>
+          </Pressable>
+        </View>
+
+        {/* Safe to Spend Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <Text style={styles.heroLabel}>Safe to Spend</Text>
+            <View style={styles.heroBadge}>
+              <Text style={styles.heroBadgeText}>{getCurrentMonthName()}</Text>
+            </View>
+          </View>
+          <Text style={styles.heroAmount}>
+            {formatMoney(summary.safeToSpend, profile.currency)}
+          </Text>
+          <View style={styles.heroMetaRow}>
+            <View style={styles.heroMetaItem}>
+              <Calendar size={14} color="#EAF3FF" />
+              <Text style={styles.heroMetaText}>
+                {formatMoney(Math.round(summary.dailySafeSpending), profile.currency)}/day
+              </Text>
+            </View>
+            <Text style={styles.heroMetaDot}>•</Text>
+            <Text style={styles.heroMetaText}>{summary.daysRemaining} days left</Text>
+          </View>
+        </View>
+
+        {/* Financial Breakdown Grid */}
+        <View style={styles.grid}>
+          <MiniStat
+            icon={<TrendingUp size={16} color="#007AFF" />}
+            label="Monthly"
+            value={formatMoneyShort(summary.monthlyTotal, profile.currency)}
+            color="#007AFF"
+            bg="#EAF3FF"
+          />
+          <MiniStat
+            icon={<PiggyBank size={16} color="#34C759" />}
+            label="Protected"
+            value={formatMoneyShort(summary.protectedMoney, profile.currency)}
+            color="#34C759"
+            bg="#E7F9ED"
+          />
+          <MiniStat
+            icon={<Calendar size={16} color="#FF9500" />}
+            label="Committed"
+            value={formatMoneyShort(summary.committedMoney, profile.currency)}
+            color="#FF9500"
+            bg="#FFF3E0"
+          />
+          <MiniStat
+            icon={<TrendingDown size={16} color={overBudget ? '#FF3B30' : '#8E8E93'} />}
+            label="Spent"
+            value={formatMoneyShort(summary.spent, profile.currency)}
+            color={overBudget ? '#FF3B30' : '#1C1C1E'}
+            bg="#F2F2F7"
           />
         </View>
-        <View style={styles.progressFooter}>
-          <Text style={styles.progressFooterText}>{formatMoney(summary.spent, profile.currency)} spent</Text>
-          <Text style={styles.progressFooterText}>
-            {formatMoney(Math.max(0, summary.monthlyTotal - summary.protectedMoney - summary.committedMoney - summary.spent), profile.currency)} left
-          </Text>
-        </View>
-      </Card>
 
-      {/* Insights */}
-      {insights.length > 0 ? (
-        <Card padding="md" style={styles.insightCard}>
-          <Text style={styles.insightText}>💡 {insights[0]}</Text>
+        {/* Monthly Progress */}
+        <Card padding="md">
+          <View style={styles.progressHeader}>
+            <Text style={styles.progressTitle}>Monthly spending</Text>
+            <Text style={styles.progressPercent}>{Math.round(spentPercentage)}%</Text>
+          </View>
+          <View style={styles.progressBarTrack}>
+            <View
+              style={[
+                styles.progressBarFill,
+                { width: `${spentPercentage}%` as `${number}%` },
+                overBudget && { backgroundColor: '#FF3B30' },
+              ]}
+            />
+          </View>
+          <View style={styles.progressFooter}>
+            <Text style={styles.progressFooterText}>{formatMoney(summary.spent, profile.currency)} spent</Text>
+            <Text style={styles.progressFooterText}>
+              {formatMoney(Math.max(0, summary.monthlyTotal - summary.protectedMoney - summary.committedMoney - summary.spent), profile.currency)} left
+            </Text>
+          </View>
         </Card>
-      ) : null}
 
-      {/* Categories */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Categories</Text>
-          <Pressable onPress={() => onNavigate('budget')} style={styles.viewAllBtn}>
-            <Text style={styles.viewAllText}>View all</Text>
-            <ChevronRight size={14} color="#38bdf8" />
-          </Pressable>
+        {/* Insights */}
+        {insights.length > 0 ? (
+          <Card padding="md" style={styles.insightCard}>
+            <Text style={styles.insightText}>💡 {insights[0]}</Text>
+          </Card>
+        ) : null}
+
+        {/* Categories */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Categories</Text>
+            <Pressable onPress={() => onNavigate('budget')} style={styles.viewAllBtn}>
+              <Text style={styles.viewAllText}>View all</Text>
+              <ChevronRight size={14} color="#007AFF" />
+            </Pressable>
+          </View>
+
+          <View style={styles.categoriesList}>
+            {categorySpending.slice(0, 4).map(({ category, spent, limit, percentage }) => {
+              const Icon = getCategoryIcon(category.icon);
+              const over = limit > 0 && spent > limit;
+              return (
+                <Card key={category.id} padding="sm" onPress={() => onNavigate('budget')} style={styles.categoryCard}>
+                  <View style={styles.categoryRow}>
+                    <View style={[styles.categoryIconCircle, { backgroundColor: category.color + '20' }]}>
+                      <Icon size={18} color={category.color} />
+                    </View>
+                    <View style={styles.categoryDetails}>
+                      <View style={styles.categoryHeader}>
+                        <Text style={styles.categoryName}>{category.name}</Text>
+                        <Text style={[styles.categoryAmount, over && styles.overBudgetAmount]}>
+                          {formatMoney(spent, profile.currency)}
+                          {limit > 0 ? ` / ${formatMoney(limit, profile.currency)}` : ''}
+                        </Text>
+                      </View>
+                      {limit > 0 ? (
+                        <View style={styles.catProgressTrack}>
+                          <View
+                            style={[
+                              styles.catProgressFill,
+                              { width: `${Math.min(100, percentage)}%` as `${number}%` },
+                              { backgroundColor: over ? '#FF3B30' : category.color },
+                            ]}
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+                </Card>
+              );
+            })}
+          </View>
         </View>
 
-        <View style={styles.categoriesList}>
-          {categorySpending.slice(0, 4).map(({ category, spent, limit, percentage }) => {
-            const Icon = getCategoryIcon(category.icon);
-            const over = limit > 0 && spent > limit;
-            return (
-              <Card key={category.id} padding="sm" onPress={() => onNavigate('budget')} style={styles.categoryCard}>
-                <View style={styles.categoryRow}>
-                  <View style={[styles.categoryIconCircle, { backgroundColor: category.color + '25' }]}>
-                    <Icon size={18} color={category.color} />
-                  </View>
-                  <View style={styles.categoryDetails}>
-                    <View style={styles.categoryHeader}>
-                      <Text style={styles.categoryName}>{category.name}</Text>
-                      <Text style={[styles.categoryAmount, over && styles.overBudgetAmount]}>
-                        {formatMoney(spent, profile.currency)}
-                        {limit > 0 ? ` / ${formatMoney(limit, profile.currency)}` : ''}
+        {/* Recent activity */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent activity</Text>
+            <Pressable onPress={() => onNavigate('activity')} style={styles.viewAllBtn}>
+              <Text style={styles.viewAllText}>View all</Text>
+              <ChevronRight size={14} color="#007AFF" />
+            </Pressable>
+          </View>
+
+          <Card padding="none">
+            {recentTxns.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptyText}>No expenses yet. Tap + to log your first one.</Text>
+              </View>
+            ) : (
+              recentTxns.map((txn, i) => {
+                const Icon = txn.category ? getCategoryIcon(txn.category.icon) : Receipt;
+                return (
+                  <View key={txn.id} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
+                    <View style={[styles.txnIconCircle, { backgroundColor: (txn.category?.color || '#007AFF') + '20' }]}>
+                      <Icon size={18} color={txn.category?.color || '#007AFF'} />
+                    </View>
+                    <View style={styles.txnDetails}>
+                      <Text style={styles.txnTitle} numberOfLines={1}>
+                        {txn.merchant || txn.description || 'Expense'}
+                      </Text>
+                      <Text style={styles.txnMeta}>
+                        {txn.category?.name ?? 'Uncategorized'} • {new Date(txn.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                       </Text>
                     </View>
-                    {limit > 0 ? (
-                      <View style={styles.catProgressTrack}>
-                        <View
-                          style={[
-                            styles.catProgressFill,
-                            { width: `${Math.min(100, percentage)}%` as `${number}%` },
-                            { backgroundColor: over ? '#ef4444' : category.color },
-                          ]}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-              </Card>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Recent activity */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent activity</Text>
-          <Pressable onPress={() => onNavigate('activity')} style={styles.viewAllBtn}>
-            <Text style={styles.viewAllText}>View all</Text>
-            <ChevronRight size={14} color="#38bdf8" />
-          </Pressable>
-        </View>
-
-        <Card padding="none">
-          {recentTxns.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No expenses yet. Tap + to log your first one.</Text>
-            </View>
-          ) : (
-            recentTxns.map((txn, i) => {
-              const Icon = txn.category ? getCategoryIcon(txn.category.icon) : Receipt;
-              return (
-                <View key={txn.id} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
-                  <View style={[styles.txnIconCircle, { backgroundColor: (txn.category?.color || '#38bdf8') + '25' }]}>
-                    <Icon size={18} color={txn.category?.color || '#38bdf8'} />
-                  </View>
-                  <View style={styles.txnDetails}>
-                    <Text style={styles.txnTitle} numberOfLines={1}>
-                      {txn.merchant || txn.description || 'Expense'}
-                    </Text>
-                    <Text style={styles.txnMeta}>
-                      {txn.category?.name ?? 'Uncategorized'} • {new Date(txn.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    <Text style={styles.txnAmount}>
+                      -{formatMoney(txn.amount, profile.currency)}
                     </Text>
                   </View>
-                  <Text style={styles.txnAmount}>
-                    -{formatMoney(txn.amount, profile.currency)}
-                  </Text>
-                </View>
-              );
-            })
-          )}
-        </Card>
-      </View>
-    </ScrollView>
+                );
+              })
+            )}
+          </Card>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -248,43 +279,74 @@ function MiniStat({ icon, label, value, color, bg }: { icon: React.ReactNode; la
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
   },
   content: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
+    gap: 14,
   },
   loadingContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
   },
   loadingText: {
-    color: '#94a3b8',
+    color: '#8E8E93',
     fontSize: 14,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 4,
   },
+  headerLeft: {
+    flex: 1,
+  },
   greeting: {
-    fontSize: 14,
-    color: '#94a3b8',
+    fontSize: 13,
+    color: '#8E8E93',
+    fontWeight: '500',
   },
   name: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#f8fafc',
+    color: '#1C1C1E',
+    letterSpacing: -0.4,
+  },
+  profileAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  profileAvatarPressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.95 }],
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
   heroCard: {
-    backgroundColor: '#0284c7',
+    backgroundColor: '#007AFF',
     borderRadius: 20,
     padding: 20,
-    shadowColor: '#0284c7',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
     elevation: 6,
   },
   heroTopRow: {
@@ -296,10 +358,10 @@ const styles = StyleSheet.create({
   heroLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#e0f2fe',
+    color: '#EAF3FF',
   },
   heroBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -307,13 +369,13 @@ const styles = StyleSheet.create({
   heroBadgeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#ffffff',
+    color: '#FFFFFF',
   },
   heroAmount: {
     fontSize: 36,
     fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: -0.5,
+    color: '#FFFFFF',
+    letterSpacing: -0.6,
   },
   heroMetaRow: {
     flexDirection: 'row',
@@ -327,10 +389,11 @@ const styles = StyleSheet.create({
   },
   heroMetaText: {
     fontSize: 13,
-    color: '#e0f2fe',
+    color: '#EAF3FF',
+    fontWeight: '500',
   },
   heroMetaDot: {
-    color: '#bae6fd',
+    color: '#B8D9FF',
     marginHorizontal: 8,
   },
   grid: {
@@ -357,11 +420,12 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   statValue: {
     fontSize: 17,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   progressHeader: {
     flexDirection: 'row',
@@ -372,22 +436,22 @@ const styles = StyleSheet.create({
   progressTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   progressPercent: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   progressBarTrack: {
     height: 8,
-    backgroundColor: '#334155',
+    backgroundColor: '#E5E5EA',
     borderRadius: 4,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#38bdf8',
+    backgroundColor: '#007AFF',
     borderRadius: 4,
   },
   progressFooter: {
@@ -397,15 +461,15 @@ const styles = StyleSheet.create({
   },
   progressFooterText: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   insightCard: {
-    backgroundColor: '#451a03',
-    borderColor: '#78350f',
+    backgroundColor: '#FFF9E6',
+    borderColor: '#FFE082',
   },
   insightText: {
     fontSize: 13,
-    color: '#fef3c7',
+    color: '#7A5200',
   },
   section: {
     gap: 8,
@@ -417,9 +481,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
+    letterSpacing: -0.3,
   },
   viewAllBtn: {
     flexDirection: 'row',
@@ -427,9 +492,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   viewAllText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#38bdf8',
+    color: '#007AFF',
   },
   categoriesList: {
     gap: 8,
@@ -461,19 +526,19 @@ const styles = StyleSheet.create({
   categoryName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   categoryAmount: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: '#8E8E93',
   },
   overBudgetAmount: {
-    color: '#ef4444',
+    color: '#FF3B30',
     fontWeight: '600',
   },
   catProgressTrack: {
     height: 6,
-    backgroundColor: '#334155',
+    backgroundColor: '#E5E5EA',
     borderRadius: 3,
     overflow: 'hidden',
   },
@@ -486,7 +551,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: '#64748b',
+    color: '#8E8E93',
     fontSize: 13,
     textAlign: 'center',
   },
@@ -499,7 +564,7 @@ const styles = StyleSheet.create({
   },
   txnBorder: {
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#E5E5EA',
   },
   txnIconCircle: {
     width: 36,
@@ -514,16 +579,16 @@ const styles = StyleSheet.create({
   txnTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   txnMeta: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#8E8E93',
     marginTop: 2,
   },
   txnAmount: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
 });

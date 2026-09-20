@@ -14,9 +14,26 @@ export function calculateBudgetSummary(
 ): BudgetSummary {
   const monthlyTotal = profile.monthly_amount || 0;
   const protectedMoney = (profile.savings_amount || 0) + (profile.emergency_monthly || 0);
+  const todayStr = new Date().toISOString().split('T')[0];
+
   const committedMoney = recurring
-    .filter((r) => !r.is_paused)
-    .reduce((sum, r) => sum + (r.amount || 0), 0);
+    .filter((r) => {
+      if (r.is_paused) return false;
+      if (r.start_date && r.start_date > todayStr) return false;
+      if (r.end_date && r.end_date < todayStr) return false;
+      return true;
+    })
+    .reduce((sum, r) => {
+      let monthlyEquivalent = r.amount || 0;
+      if (r.frequency === 'weekly') {
+        monthlyEquivalent = (r.amount || 0) * 4.33;
+      } else if (r.frequency === '28_days') {
+        monthlyEquivalent = ((r.amount || 0) / 28) * 30.41;
+      } else if (r.frequency === 'yearly') {
+        monthlyEquivalent = (r.amount || 0) / 12;
+      }
+      return sum + monthlyEquivalent;
+    }, 0);
 
   const spent = transactions
     .filter((t) => t.type === 'expense' && isCurrentMonth(t.date))

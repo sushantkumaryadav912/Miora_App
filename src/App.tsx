@@ -18,7 +18,7 @@ function AppContent() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#0284c7" />
+        <ActivityIndicator size="large" color="#007AFF" />
       </View>
     );
   }
@@ -34,7 +34,7 @@ function AppContent() {
       {activeTab === 'activity' && <ActivityScreen />}
       {activeTab === 'budget' && <BudgetScreen />}
       {activeTab === 'goals' && <GoalsScreen />}
-      {activeTab === 'profile' && <ProfileScreen />}
+      {activeTab === 'profile' && <ProfileScreen onBack={() => setActiveTab('dashboard')} />}
     </AppShell>
   );
 }
@@ -52,11 +52,11 @@ export default function App() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
     alignItems: 'center',
     justifyContent: 'center',
   },

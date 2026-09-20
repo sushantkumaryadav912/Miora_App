@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { Mail, Lock, User as UserIcon, Eye, EyeOff, Sparkles } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { Input } from '@/components/ui/Input';
@@ -50,11 +50,12 @@ export function AuthScreen({}: AuthScreenProps) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.flex}
     >
-      <ScrollView contentContainerStyle={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F2F2F7" translucent={false} />
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <View style={styles.logoBox}>
             <View style={styles.iconCircle}>
-              <Sparkles color="#ffffff" size={28} />
+              <Sparkles color="#FFFFFF" size={28} />
             </View>
             <Text style={styles.appName}>Miora</Text>
             <Text style={styles.subtitle}>
@@ -62,59 +63,61 @@ export function AuthScreen({}: AuthScreenProps) {
             </Text>
           </View>
 
-          <View style={styles.form}>
-            {mode === 'signup' ? (
+          <View style={styles.formCard}>
+            <View style={styles.form}>
+              {mode === 'signup' ? (
+                <Input
+                  label="Name"
+                  placeholder="Your name"
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                  leftIcon={<UserIcon size={18} color="#8E8E93" />}
+                />
+              ) : null}
               <Input
-                label="Name"
-                placeholder="Your name"
-                value={displayName}
-                onChangeText={setDisplayName}
-                leftIcon={<UserIcon size={18} color="#64748b" />}
+                label="Email"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="you@example.com"
+                value={email}
+                onChangeText={setEmail}
+                leftIcon={<Mail size={18} color="#8E8E93" />}
               />
-            ) : null}
-            <Input
-              label="Email"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="you@example.com"
-              value={email}
-              onChangeText={setEmail}
-              leftIcon={<Mail size={18} color="#64748b" />}
-            />
-            <Input
-              label="Password"
-              secureTextEntry={!showPassword}
-              placeholder="••••••••"
-              value={password}
-              onChangeText={setPassword}
-              leftIcon={<Lock size={18} color="#64748b" />}
-              rightIcon={
-                <Pressable onPress={() => setShowPassword(!showPassword)}>
-                  {showPassword ? <EyeOff size={18} color="#94a3b8" /> : <Eye size={18} color="#94a3b8" />}
-                </Pressable>
-              }
-            />
+              <Input
+                label="Password"
+                secureTextEntry={!showPassword}
+                placeholder="••••••••"
+                value={password}
+                onChangeText={setPassword}
+                leftIcon={<Lock size={18} color="#8E8E93" />}
+                rightIcon={
+                  <Pressable onPress={() => setShowPassword(!showPassword)}>
+                    {showPassword ? <EyeOff size={18} color="#8E8E93" /> : <Eye size={18} color="#8E8E93" />}
+                  </Pressable>
+                }
+              />
 
-            {error ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            ) : null}
+              {error ? (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
+              ) : null}
 
-            <Button onPress={handleSubmit} fullWidth size="lg" loading={submitting} disabled={submitting}>
-              {mode === 'signin' ? 'Sign in' : 'Create account'}
-            </Button>
+              <Button onPress={handleSubmit} fullWidth size="lg" loading={submitting} disabled={submitting}>
+                {mode === 'signin' ? 'Sign in' : 'Create account'}
+              </Button>
 
-            <Pressable
-              onPress={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); }}
-              style={styles.switchBtn}
-            >
-              <Text style={styles.switchText}>
-                {mode === 'signin'
-                  ? "Don't have an account? Sign up"
-                  : 'Already have an account? Sign in'}
-              </Text>
-            </Pressable>
+              <Pressable
+                onPress={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); }}
+                style={styles.switchBtn}
+              >
+                <Text style={styles.switchText}>
+                  {mode === 'signin'
+                    ? "Don't have an account? Sign up"
+                    : 'Already have an account? Sign in'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -125,12 +128,12 @@ export function AuthScreen({}: AuthScreenProps) {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
   },
   container: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingVertical: 32,
   },
   card: {
@@ -140,49 +143,71 @@ const styles = StyleSheet.create({
   },
   logoBox: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 24,
   },
   iconCircle: {
-    width: 56,
-    height: 56,
+    width: 60,
+    height: 60,
     borderRadius: 20,
-    backgroundColor: '#0284c7',
+    backgroundColor: '#007AFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 6,
   },
   appName: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
-    color: '#f8fafc',
+    color: '#1C1C1E',
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 14,
-    color: '#94a3b8',
+    color: '#8E8E93',
     marginTop: 4,
   },
+  formCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 3,
+  },
   form: {
-    gap: 12,
+    gap: 8,
   },
   errorBox: {
-    backgroundColor: '#450a0a',
-    borderRadius: 8,
+    backgroundColor: '#FFECEB',
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: '#991b1b',
+    borderColor: '#FFC0BD',
+    marginBottom: 6,
   },
   errorText: {
     fontSize: 13,
-    color: '#f87171',
+    color: '#FF3B30',
     textAlign: 'center',
+    fontWeight: '500',
   },
   switchBtn: {
     alignItems: 'center',
     paddingVertical: 12,
+    marginTop: 4,
   },
   switchText: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: '#007AFF',
+    fontWeight: '500',
   },
 });
