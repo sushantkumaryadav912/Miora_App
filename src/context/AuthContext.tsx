@@ -1,15 +1,31 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
   signOut as firebaseSignOut, 
   updateProfile as updateAuthProfile,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
   type User 
 } from 'firebase/auth';
 import { getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, userDoc } from '@/lib/firebase';
 import type { Profile } from '@/types';
+
+// Safely lazy-load expo-web-browser to avoid EventEmitter crash on builds missing native module
+let WebBrowser: typeof import('expo-web-browser') | null = null;
+try {
+  WebBrowser = require('expo-web-browser');
+  if (WebBrowser && typeof WebBrowser.maybeCompleteAuthSession === 'function') {
+    WebBrowser.maybeCompleteAuthSession();
+  }
+} catch (err) {
+  console.warn('Expo WebBrowser native module not linked in this binary build:', err);
+  WebBrowser = null;
+}
 
 type AuthContextValue = {
   user: User | null;
@@ -17,6 +33,7 @@ type AuthContextValue = {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error: string | null }>;
+  signInWithGoogle: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<void>;
@@ -98,6 +115,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function signInWithGoogle() {
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.addScope('profile');
+      provider.addScope('email');
+
+      let googleUser: User | null = null;
+
+      if (Platform.OS === 'web') {
+        const result = await signInWithPopup(auth, provider);
+        googleUser = result.user;
+      } else {
+        try {
+          const result = await signInWithPopup(auth, provider);
+          googleUser = result.user;
+        } catch (popupErr: any) {
+          if (
+            popupErr.code === 'auth/operation-not-supported-in-this-environment' ||
+            popupErr.code === 'auth/popup-blocked' ||
+            popupErr.code === 'auth/popup-closed-by-user'
+          ) {
+            await signInWithRedirect(auth, provider);
+            return { error: null };
+          }
+          throw popupErr;
+        }
+      }
+
+      if (googleUser) {
+        // Ensure user Firestore profile exists
+        const userRef = userDoc(googleUser.uid);
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          const now = new Date().toISOString();
+          const displayName = googleUser.displayName || googleUser.email?.split('@')[0] || 'User';
+          await setDoc(userRef, {
+            display_name: displayName,
+            email: googleUser.email || '',
+            photo_url: googleUser.photoURL || null,
+            currency: 'USD',
+            monthly_amount: 0,
+            savings_amount: 0,
+            emergency_target: 0,
+            emergency_current: 0,
+            emergency_monthly: 0,
+            onboarding_completed: false,
+            created_at: now,
+            updated_at: now,
+          });
+        }
+      }
+
+      return { error: null };
+    } catch (err: any) {
+      console.error('Google Sign-In Error:', err);
+      return { error: err.message ?? 'Google Sign-In failed' };
+    }
+  }
+
   async function signOut() {
     await firebaseSignOut(auth);
     setProfile(null);
@@ -116,7 +192,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signUp, signOut, refreshProfile, updateProfile }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        loading,
+        signIn,
+        signUp,
+        signInWithGoogle,
+        signOut,
+        refreshProfile,
+        updateProfile,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

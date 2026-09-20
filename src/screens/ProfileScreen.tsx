@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
-import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Target, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, Plus, Trash2 } from 'lucide-react-native';
+import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus } from 'lucide-react-native';
 import { addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
@@ -19,7 +19,7 @@ import {
   triggerAllNotifications,
   requestNotificationPermission,
 } from '@/lib/notifications';
-import type { Category, RecurringExpense, Goal } from '@/types';
+import type { Category } from '@/types';
 
 type ProfileScreenProps = {
   onBack?: () => void;
@@ -37,7 +37,7 @@ const AVATAR_COLORS = [
 
 export function ProfileScreen({ onBack }: ProfileScreenProps) {
   const { user, profile, signOut, updateProfile } = useAuth();
-  const { categories, recurring, goals, refreshCategories } = useWorkspaceData();
+  const { categories, refreshCategories } = useWorkspaceData();
 
   // Customization & editing states
   const [editingProfileCard, setEditingProfileCard] = useState(false);
@@ -53,7 +53,6 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
 
   // Category management states
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
-  const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [showAddCategory, setShowAddCategory] = useState(false);
 
@@ -191,21 +190,15 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           </Card>
         </View>
 
-        {/* Categories & Schedule Section */}
+        {/* Categories Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Categories & Schedule</Text>
+          <Text style={styles.sectionTitle}>Expense Categories</Text>
           <Card padding="none">
             <Row
               icon={<FolderPlus size={18} color="#007AFF" />}
               label="Manage categories"
               value={`${categories.length} active`}
               onPress={() => setShowCategoriesModal(true)}
-            />
-            <Row
-              icon={<CalendarIcon size={18} color="#007AFF" />}
-              label="Payment Calendar"
-              value={`${recurring.length} recurring`}
-              onPress={() => setShowCalendarModal(true)}
             />
           </Card>
         </View>
@@ -356,13 +349,6 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
               setEditingCategory(null);
             }}
           />
-        ) : null}
-
-        {/* Modal 3c: Payment Calendar Sheet (75% height) */}
-        {showCalendarModal ? (
-          <Modal open onClose={() => setShowCalendarModal(false)} title="Payment & Goals Schedule" heightPercent="75%">
-            <ProfilePaymentCalendar recurring={recurring} goals={goals} currency={profile.currency} />
-          </Modal>
         ) : null}
 
         {/* Modal 4: Notifications Settings */}
@@ -633,422 +619,6 @@ function Row({ icon, label, value, onPress }: { icon: React.ReactNode; label: st
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={styles.rowValue}>{value}</Text>
     </Pressable>
-  );
-}
-
-function getRecurringForDate(recurring: RecurringExpense[], targetDate: Date): RecurringExpense[] {
-  const targetYear = targetDate.getFullYear();
-  const targetMonth = targetDate.getMonth();
-  const targetDay = targetDate.getDate();
-  const targetDayOfWeek = targetDate.getDay();
-  const targetTime = new Date(targetYear, targetMonth, targetDay).getTime();
-
-  return recurring.filter((rec) => {
-    // Start date check
-    if (rec.start_date) {
-      const parts = rec.start_date.split('-');
-      if (parts.length === 3) {
-        const startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])).getTime();
-        if (targetTime < startDate) return false;
-      }
-    }
-
-    // End date check
-    if (rec.end_date) {
-      const parts = rec.end_date.split('-');
-      if (parts.length === 3) {
-        const endDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])).getTime();
-        if (targetTime > endDate) return false;
-      }
-    }
-
-    const refStr = rec.next_due_date || rec.start_date || rec.created_at;
-    let refDate = new Date();
-    if (refStr) {
-      const parts = refStr.split('T')[0].split('-');
-      if (parts.length === 3) {
-        refDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-      }
-    }
-
-    const freq = rec.frequency || 'monthly';
-
-    if (freq === 'weekly') {
-      return targetDayOfWeek === refDate.getDay();
-    }
-
-    if (freq === '28_days') {
-      const refTime = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate()).getTime();
-      const diffMs = targetTime - refTime;
-      const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-      return diffDays >= 0 && diffDays % 28 === 0;
-    }
-
-    if (freq === 'yearly') {
-      return targetMonth === refDate.getMonth() && targetDay === refDate.getDate();
-    }
-
-    // Monthly
-    const refDay = refDate.getDate();
-    const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
-    const expectedDay = Math.min(refDay, daysInTargetMonth);
-    return targetDay === expectedDay;
-  });
-}
-
-function formatFreqLabel(freq: string): string {
-  switch (freq) {
-    case 'weekly':
-      return 'Weekly';
-    case '28_days':
-      return 'Every 28 Days';
-    case 'monthly':
-      return 'Monthly';
-    case 'yearly':
-      return 'Yearly';
-    default:
-      return freq;
-  }
-}
-
-function getItemsForDate(
-  recurring: RecurringExpense[],
-  goals: Goal[],
-  targetDate: Date
-): { rec: RecurringExpense[]; goals: Goal[] } {
-  const targetYear = targetDate.getFullYear();
-  const targetMonth = targetDate.getMonth();
-  const targetDay = targetDate.getDate();
-
-  const matchedRec = getRecurringForDate(recurring, targetDate);
-
-  const matchedGoals = goals.filter((g) => {
-    if (g.target_date) {
-      const parts = g.target_date.split('T')[0].split('-');
-      if (parts.length === 3) {
-        const y = parseInt(parts[0]);
-        const m = parseInt(parts[1]) - 1;
-        const d = parseInt(parts[2]);
-        if (y === targetYear && m === targetMonth && d === targetDay) {
-          return true;
-        }
-      }
-    }
-    if (g.monthly_contribution > 0 && targetDay === 1 && g.current_amount < g.target_amount) {
-      return true;
-    }
-    return false;
-  });
-
-  return { rec: matchedRec, goals: matchedGoals };
-}
-
-type CalFilter = 'all' | 'recurring' | 'goals';
-
-function ProfilePaymentCalendar({
-  recurring,
-  goals,
-  currency,
-}: {
-  recurring: RecurringExpense[];
-  goals: Goal[];
-  currency: string;
-}) {
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate());
-  const [filter, setFilter] = useState<CalFilter>('all');
-
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-
-  const firstDayOfWeek = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const monthName = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-
-  const dayMap = useMemo(() => {
-    const map: Record<number, { rec: RecurringExpense[]; goals: Goal[] }> = {};
-    for (let d = 1; d <= daysInMonth; d++) {
-      const date = new Date(year, month, d);
-      const res = getItemsForDate(recurring, goals, date);
-      if (res.rec.length > 0 || res.goals.length > 0) {
-        map[d] = res;
-      }
-    }
-    return map;
-  }, [recurring, goals, year, month, daysInMonth]);
-
-  const selectedDateObj = new Date(year, month, Math.min(selectedDay, daysInMonth));
-  const selectedData = dayMap[selectedDay] || { rec: [], goals: [] };
-
-  const showRec = filter === 'all' || filter === 'recurring';
-  const showGoals = filter === 'all' || filter === 'goals';
-
-  const selectedRecList = showRec ? selectedData.rec : [];
-  const selectedGoalsList = showGoals ? selectedData.goals : [];
-  const totalSelectedCount = selectedRecList.length + selectedGoalsList.length;
-
-  const allMonthEvents = useMemo(() => {
-    const list: { day: number; type: 'recurring' | 'goal'; rec?: RecurringExpense; goal?: Goal }[] = [];
-    for (let d = 1; d <= daysInMonth; d++) {
-      if (dayMap[d]) {
-        if (showRec) {
-          dayMap[d].rec.forEach((rec) => list.push({ day: d, type: 'recurring', rec }));
-        }
-        if (showGoals) {
-          dayMap[d].goals.forEach((goal) => list.push({ day: d, type: 'goal', goal }));
-        }
-      }
-    }
-    return list;
-  }, [dayMap, daysInMonth, showRec, showGoals]);
-
-  function prevMonth() {
-    setCurrentDate(new Date(year, month - 1, 1));
-    setSelectedDay(1);
-  }
-
-  function nextMonth() {
-    setCurrentDate(new Date(year, month + 1, 1));
-    setSelectedDay(1);
-  }
-
-  function jumpToToday() {
-    const now = new Date();
-    setCurrentDate(now);
-    setSelectedDay(now.getDate());
-  }
-
-  const today = new Date();
-  const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
-
-  return (
-    <ScrollView style={styles.calSheetScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <View style={styles.calSheetContainer}>
-        {/* Header with Navigation */}
-        <View style={styles.calSheetHeader}>
-          <Text style={styles.calSheetMonthText}>{monthName}</Text>
-          <View style={styles.calSheetNavRow}>
-            {!isCurrentMonth ? (
-              <Pressable onPress={jumpToToday} style={styles.calTodayBtn}>
-                <Text style={styles.calTodayBtnText}>Today</Text>
-              </Pressable>
-            ) : null}
-            <Pressable onPress={prevMonth} style={styles.calNavBtn}>
-              <ChevronLeft size={18} color="#007AFF" />
-            </Pressable>
-            <Pressable onPress={nextMonth} style={styles.calNavBtn}>
-              <ChevronRight size={18} color="#007AFF" />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Filter Pills: All | Payments | Goals */}
-        <View style={styles.filterPillRow}>
-          <Pressable
-            onPress={() => setFilter('all')}
-            style={[styles.filterPill, filter === 'all' && styles.filterPillSelected]}
-          >
-            <Text style={[styles.filterPillText, filter === 'all' && styles.filterPillTextSelected]}>All Schedule</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setFilter('recurring')}
-            style={[styles.filterPill, filter === 'recurring' && styles.filterPillSelected]}
-          >
-            <Text style={[styles.filterPillText, filter === 'recurring' && styles.filterPillTextSelected]}>Payments ({recurring.length})</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setFilter('goals')}
-            style={[styles.filterPill, filter === 'goals' && styles.filterPillSelected]}
-          >
-            <Text style={[styles.filterPillText, filter === 'goals' && styles.filterPillTextSelected]}>Goals ({goals.length})</Text>
-          </Pressable>
-        </View>
-
-        {/* Weekday Labels */}
-        <View style={styles.weekDaysRow}>
-          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, idx) => (
-            <Text key={idx} style={styles.weekDayText}>{day}</Text>
-          ))}
-        </View>
-
-        {/* Days Grid */}
-        <View style={styles.daysGrid}>
-          {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
-            <View key={`empty-${idx}`} style={styles.dayCell} />
-          ))}
-
-          {Array.from({ length: daysInMonth }).map((_, idx) => {
-            const d = idx + 1;
-            const isToday = isCurrentMonth && today.getDate() === d;
-            const isSelected = selectedDay === d;
-            const cellData = dayMap[d];
-            const hasRec = showRec && cellData?.rec && cellData.rec.length > 0;
-            const hasGoals = showGoals && cellData?.goals && cellData.goals.length > 0;
-
-            return (
-              <Pressable
-                key={d}
-                onPress={() => setSelectedDay(d)}
-                style={[
-                  styles.dayCell,
-                  isSelected && styles.dayCellSelected,
-                  isToday && !isSelected && styles.dayCellToday,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dayNumberText,
-                    isSelected && styles.dayNumberSelected,
-                    isToday && !isSelected && styles.dayNumberToday,
-                  ]}
-                >
-                  {d}
-                </Text>
-                {(hasRec || hasGoals) ? (
-                  <View style={styles.dotContainer}>
-                    {hasRec ? (
-                      <View
-                        style={[
-                          styles.paymentDot,
-                          { backgroundColor: isSelected ? '#FFFFFF' : '#007AFF' },
-                        ]}
-                      />
-                    ) : null}
-                    {hasGoals ? (
-                      <View
-                        style={[
-                          styles.paymentDot,
-                          { backgroundColor: isSelected ? '#FFFFFF' : '#34C759' },
-                        ]}
-                      />
-                    ) : null}
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Selected Date Breakdown */}
-        <View style={styles.selectedDayBox}>
-          <Text style={styles.selectedDayHeader}>
-            {selectedDateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-            {totalSelectedCount > 0 ? ` (${totalSelectedCount} items)` : ''}
-          </Text>
-
-          {totalSelectedCount > 0 ? (
-            <View style={styles.paymentsList}>
-              {/* Recurring Payments */}
-              {selectedRecList.map((rec) => {
-                const Icon = rec.category ? getCategoryIcon(rec.category.icon) : CalendarIcon;
-                const freqLabel = formatFreqLabel(rec.frequency);
-                return (
-                  <View key={`rec-${rec.id}`} style={styles.paymentCardRow}>
-                    <View style={[styles.calCategoryIcon, { backgroundColor: (rec.category?.color || '#007AFF') + '20' }]}>
-                      <Icon size={18} color={rec.category?.color || '#007AFF'} />
-                    </View>
-                    <View style={styles.calPaymentInfo}>
-                      <Text style={styles.calPaymentName}>{rec.name}</Text>
-                      <Text style={styles.calPaymentMeta}>Recurring Payment • {freqLabel}</Text>
-                    </View>
-                    <Text style={styles.calPaymentAmount}>{formatMoney(rec.amount, currency)}</Text>
-                  </View>
-                );
-              })}
-
-              {/* Goals */}
-              {selectedGoalsList.map((goal) => {
-                const isTargetDate = goal.target_date && goal.target_date.startsWith(selectedDateObj.toISOString().split('T')[0]);
-                const progressPct = goal.target_amount > 0 ? Math.min(100, (goal.current_amount / goal.target_amount) * 100) : 0;
-                return (
-                  <View key={`goal-${goal.id}`} style={[styles.paymentCardRow, { borderColor: (goal.color || '#34C759') + '40', borderWidth: 1 }]}>
-                    <View style={[styles.calCategoryIcon, { backgroundColor: (goal.color || '#34C759') + '20' }]}>
-                      <Target size={18} color={goal.color || '#34C759'} />
-                    </View>
-                    <View style={styles.calPaymentInfo}>
-                      <View style={styles.goalHeaderLine}>
-                        <Text style={styles.calPaymentName}>{goal.name}</Text>
-                        <Text style={[styles.goalBadgeText, { color: goal.color || '#34C759' }]}>
-                          {isTargetDate ? '🎯 Target Deadline' : '💰 Savings Contribution'}
-                        </Text>
-                      </View>
-                      <Text style={styles.calPaymentMeta}>
-                        Progress: {formatMoney(goal.current_amount, currency)} / {formatMoney(goal.target_amount, currency)} ({Math.round(progressPct)}%)
-                      </Text>
-                      <View style={styles.goalProgressTrack}>
-                        <View style={[styles.goalProgressFill, { width: `${progressPct}%`, backgroundColor: goal.color || '#34C759' }]} />
-                      </View>
-                    </View>
-                    <Text style={[styles.calPaymentAmount, { color: goal.color || '#34C759' }]}>
-                      {isTargetDate ? formatMoney(goal.target_amount, currency) : formatMoney(goal.monthly_contribution, currency)}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <View style={styles.emptyDayBox}>
-              <Text style={styles.noPaymentsText}>No recurring payments or goal targets on this date.</Text>
-            </View>
-          )}
-
-          {/* All Month Events Summary */}
-          {allMonthEvents.length > 0 ? (
-            <View style={styles.allMonthBox}>
-              <Text style={styles.allMonthHeader}>
-                All Events in {currentDate.toLocaleDateString('en-US', { month: 'long' })} ({allMonthEvents.length})
-              </Text>
-              <View style={styles.paymentsList}>
-                {allMonthEvents.map(({ day, type, rec, goal }, i) => {
-                  if (type === 'recurring' && rec) {
-                    const Icon = rec.category ? getCategoryIcon(rec.category.icon) : CalendarIcon;
-                    return (
-                      <View key={`month-rec-${rec.id}-${day}-${i}`} style={styles.monthSummaryRow}>
-                        <View style={styles.dateBadge}>
-                          <Text style={styles.dateBadgeDay}>{day}</Text>
-                          <Text style={styles.dateBadgeMonth}>{currentDate.toLocaleDateString('en-US', { month: 'short' })}</Text>
-                        </View>
-                        <View style={[styles.calCategoryIcon, { backgroundColor: (rec.category?.color || '#007AFF') + '20' }]}>
-                          <Icon size={16} color={rec.category?.color || '#007AFF'} />
-                        </View>
-                        <View style={styles.calPaymentInfo}>
-                          <Text style={styles.calPaymentName}>{rec.name}</Text>
-                          <Text style={styles.calPaymentMeta}>Payment • {formatFreqLabel(rec.frequency)}</Text>
-                        </View>
-                        <Text style={styles.calPaymentAmount}>{formatMoney(rec.amount, currency)}</Text>
-                      </View>
-                    );
-                  }
-
-                  if (type === 'goal' && goal) {
-                    return (
-                      <View key={`month-goal-${goal.id}-${day}-${i}`} style={[styles.monthSummaryRow, { backgroundColor: '#F4FBF6' }]}>
-                        <View style={[styles.dateBadge, { backgroundColor: (goal.color || '#34C759') + '20' }]}>
-                          <Text style={[styles.dateBadgeDay, { color: goal.color || '#34C759' }]}>{day}</Text>
-                          <Text style={[styles.dateBadgeMonth, { color: goal.color || '#34C759' }]}>{currentDate.toLocaleDateString('en-US', { month: 'short' })}</Text>
-                        </View>
-                        <View style={[styles.calCategoryIcon, { backgroundColor: (goal.color || '#34C759') + '20' }]}>
-                          <Target size={16} color={goal.color || '#34C759'} />
-                        </View>
-                        <View style={styles.calPaymentInfo}>
-                          <Text style={styles.calPaymentName}>{goal.name}</Text>
-                          <Text style={styles.calPaymentMeta}>Savings Goal Target</Text>
-                        </View>
-                        <Text style={[styles.calPaymentAmount, { color: goal.color || '#34C759' }]}>
-                          {formatMoney(goal.target_amount, currency)}
-                        </Text>
-                      </View>
-                    );
-                  }
-                  return null;
-                })}
-              </View>
-            </View>
-          ) : null}
-        </View>
-      </View>
-    </ScrollView>
   );
 }
 

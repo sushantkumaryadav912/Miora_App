@@ -4,18 +4,31 @@
     "slug": "miora",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./public/icon.png",
     "userInterfaceStyle": "automatic",
+    "scheme": "miora",
+    "splash": {
+      "image": "./public/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "android": {
-      "package": "com.miora.app"
+      "package": "com.miora.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./public/icon.png",
+        "backgroundColor": "#ffffff"
+      }
     },
     "ios": {
-      "bundleIdentifier": "com.miora.app"
+      "bundleIdentifier": "com.miora.app",
+      "icon": "./public/icon.png"
     },
     "plugins": [
       "expo-dev-client"
     ],
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./public/icon.png"
     },
     "extra": {
       "eas": {

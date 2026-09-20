@@ -1,26 +1,44 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
 
-// Configure how notifications present when app is foregrounded
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+let Notifications: typeof import('expo-notifications') | null = null;
+
+try {
+  // Use dynamic require so missing native module doesn't crash app during bundle load
+  Notifications = require('expo-notifications');
+  if (Notifications && typeof Notifications.setNotificationHandler === 'function') {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
+      }),
+    });
+  }
+} catch (e) {
+  console.warn('Expo Notifications native module not linked in this binary build:', e);
+  Notifications = null;
+}
 
 export async function requestNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'web') return true;
+  if (!Notifications) {
+    console.warn('Notifications native module missing from build.');
+    return false;
+  }
   try {
+    if (typeof Notifications.getPermissionsAsync !== 'function') {
+      return false;
+    }
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
-    if (existingStatus !== 'granted') {
+    if (existingStatus !== 'granted' && typeof Notifications.requestPermissionsAsync === 'function') {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
 
-    if (Platform.OS === 'android') {
+    if (Platform.OS === 'android' && Notifications.setNotificationChannelAsync) {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Default',
         importance: Notifications.AndroidImportance.MAX,
@@ -37,8 +55,17 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 export async function sendNotification(title: string, body: string) {
+  if (!Notifications) {
+    console.warn('Notifications native module missing from build. Skipping notification:', title);
+    return;
+  }
   try {
-    await requestNotificationPermission();
+    const granted = await requestNotificationPermission();
+    if (!granted) return;
+
+    if (typeof Notifications.scheduleNotificationAsync !== 'function') {
+      return;
+    }
 
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -93,4 +120,3 @@ export async function triggerAllNotifications() {
   await new Promise((resolve) => setTimeout(resolve, 500));
   await scheduleBillReminderNotification();
 }
-

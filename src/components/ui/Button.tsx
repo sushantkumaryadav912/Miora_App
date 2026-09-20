@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { Pressable, Text, ActivityIndicator, StyleSheet, type ViewStyle, type TextStyle, type StyleProp } from 'react-native';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline';
 type Size = 'sm' | 'md' | 'lg';
 
 type ButtonProps = {
@@ -22,6 +22,7 @@ const variantStyles: Record<Variant, ViewStyle> = {
   secondary: { backgroundColor: '#E5E5EA' },
   ghost: { backgroundColor: 'transparent' },
   danger: { backgroundColor: '#FF3B30' },
+  outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#007AFF' },
 };
 
 const sizeStyles: Record<Size, ViewStyle> = {
@@ -35,6 +36,7 @@ const textVariantStyles: Record<Variant, TextStyle> = {
   secondary: { color: '#1C1C1E', fontWeight: '600' },
   ghost: { color: '#007AFF', fontWeight: '600' },
   danger: { color: '#FFFFFF', fontWeight: '600' },
+  outline: { color: '#007AFF', fontWeight: '600' },
 };
 
 export function Button({

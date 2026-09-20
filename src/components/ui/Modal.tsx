@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Modal as RNModal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { Modal as RNModal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, type DimensionValue } from 'react-native';
 import { X } from 'lucide-react-native';
 
 type ModalProps = {
@@ -9,13 +9,13 @@ type ModalProps = {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
-  heightPercent?: string;
+  heightPercent?: DimensionValue;
 };
 
 export function Modal({ open, onClose, title, children, footer, heightPercent }: ModalProps) {
   if (!open) return null;
 
-  const contentStyleOverrides = heightPercent ? { height: heightPercent as `${number}%` | string, maxHeight: heightPercent as `${number}%` | string } : undefined;
+  const contentStyleOverrides = heightPercent ? { height: heightPercent, maxHeight: heightPercent } : undefined;
 
   return (
     <RNModal
