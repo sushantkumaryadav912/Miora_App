@@ -99,7 +99,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       <View style={styles.header}>
         {step > 0 ? (
           <Pressable onPress={() => setStep(step - 1)} style={styles.backBtn}>
-            <ChevronLeft size={22} color="#94a3b8" />
+            <ChevronLeft size={22} color="#6E6E73" />
           </Pressable>
         ) : <View style={styles.backSpacer} />}
         <View style={styles.track}>
@@ -111,7 +111,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.stepHeader}>
           <View style={styles.stepIconBox}>
-            <StepIcon size={24} color="#38bdf8" />
+            <StepIcon size={24} color="#007AFF" />
           </View>
           <View>
             <Text style={styles.stepTitle}>{STEPS[step].label}</Text>
@@ -273,7 +273,7 @@ function ReviewRow({ label, value, highlight }: { label: string; value: string; 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#F2F2F7',
   },
   header: {
     flexDirection: 'row',
@@ -291,19 +291,19 @@ const styles = StyleSheet.create({
   track: {
     flex: 1,
     height: 6,
-    backgroundColor: '#1e293b',
+    backgroundColor: '#E5E5EA',
     borderRadius: 3,
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
-    backgroundColor: '#0284c7',
+    backgroundColor: '#007AFF',
     borderRadius: 3,
   },
   stepNum: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748b',
+    color: '#AEAEB2',
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -319,18 +319,18 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: '#0c4a6e',
+    backgroundColor: '#EAF3FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   stepSubtitle: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: '#6E6E73',
     marginTop: 2,
   },
   formGroup: {
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#94a3b8',
+    color: '#6E6E73',
   },
   currencyGrid: {
     flexDirection: 'row',
@@ -352,32 +352,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#1e293b',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E5EA',
   },
   currencySelected: {
-    borderColor: '#38bdf8',
+    borderColor: '#007AFF',
+    backgroundColor: '#EAF3FF',
   },
   currencySymbol: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   currencyCode: {
     fontSize: 11,
-    color: '#94a3b8',
+    color: '#6E6E73',
     marginTop: 2,
   },
   selectedText: {
-    color: '#38bdf8',
+    color: '#007AFF',
   },
   catsContainer: {
     gap: 8,
   },
   catsDesc: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: '#6E6E73',
     marginBottom: 4,
   },
   catRow: {
@@ -396,7 +397,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: '600',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   catInputContainer: {
     width: 100,
@@ -406,12 +407,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   reviewCard: {
-    backgroundColor: '#1e293b',
+    backgroundColor: '#FFFFFF',
   },
   reviewTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1C1C1E',
     marginBottom: 12,
   },
   reviewRows: {
@@ -423,25 +424,25 @@ const styles = StyleSheet.create({
   },
   reviewLabel: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: '#6E6E73',
   },
   reviewValue: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#f8fafc',
+    color: '#1C1C1E',
   },
   highlightText: {
-    color: '#38bdf8',
+    color: '#007AFF',
     fontWeight: '800',
   },
   reviewDivider: {
     height: 1,
-    backgroundColor: '#334155',
+    backgroundColor: '#E5E5EA',
     marginVertical: 4,
   },
   reviewFooter: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#AEAEB2',
     textAlign: 'center',
   },
   nextBtn: {
