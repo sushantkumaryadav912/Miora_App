@@ -9,6 +9,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
+  browserPopupRedirectResolver,
   type User 
 } from 'firebase/auth';
 import { getDoc, setDoc, updateDoc } from 'firebase/firestore';
@@ -132,19 +133,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let googleUser: User | null = null;
 
       if (Platform.OS === 'web') {
-        const result = await signInWithPopup(auth, provider);
+        const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
         googleUser = result.user;
       } else {
         try {
-          const result = await signInWithPopup(auth, provider);
+          const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
           googleUser = result.user;
         } catch (popupErr: any) {
           if (
             popupErr.code === 'auth/operation-not-supported-in-this-environment' ||
             popupErr.code === 'auth/popup-blocked' ||
-            popupErr.code === 'auth/popup-closed-by-user'
+            popupErr.code === 'auth/popup-closed-by-user' ||
+            popupErr.code === 'auth/argument-error'
           ) {
-            await signInWithRedirect(auth, provider);
+            await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
             return { error: null };
           }
           throw popupErr;

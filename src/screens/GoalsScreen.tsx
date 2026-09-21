@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
+import { GoalsSkeleton } from '@/components/skeletons/GoalsSkeleton';
 import type { Goal, RecurringExpense } from '@/types';
 
 const GOAL_COLORS = ['#007AFF', '#34C759', '#FF9500', '#AF52DE', '#FF2D55', '#5AC8FA'];
@@ -18,10 +19,14 @@ type CalFilter = 'all' | 'recurring' | 'goals';
 
 export function GoalsScreen() {
   const { profile, user } = useAuth();
-  const { goals, recurring, refreshGoals } = useWorkspaceData();
+  const { goals, recurring, refreshGoals, loading } = useWorkspaceData();
   const [viewMode, setViewMode] = useState<'goals' | 'calendar'>('goals');
   const [showAdd, setShowAdd] = useState(false);
   const [contributingTo, setContributingTo] = useState<Goal | null>(null);
+
+  if (loading) {
+    return <GoalsSkeleton />;
+  }
 
   async function handleDelete(id: string) {
     if (!user) return;

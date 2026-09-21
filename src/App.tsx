@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { WorkspaceProvider } from '@/hooks/useWorkspaceData';
 import { AuthScreen } from '@/screens/AuthScreen';
 import { Onboarding } from '@/screens/Onboarding';
 import { AppShell, type Tab } from '@/components/AppShell';
@@ -10,6 +11,7 @@ import { ActivityScreen } from '@/screens/ActivityScreen';
 import { BudgetScreen } from '@/screens/BudgetScreen';
 import { GoalsScreen } from '@/screens/GoalsScreen';
 import { ProfileScreen } from '@/screens/ProfileScreen';
+import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton';
 
 function AppContent() {
   const { user, profile, loading } = useAuth();
@@ -17,9 +19,9 @@ function AppContent() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
-      </View>
+      <AppShell activeTab="dashboard" onTabChange={() => {}}>
+        <DashboardSkeleton />
+      </AppShell>
     );
   }
 
@@ -43,7 +45,9 @@ export default function App() {
   return (
     <SafeAreaProvider style={styles.flex}>
       <AuthProvider>
-        <AppContent />
+        <WorkspaceProvider>
+          <AppContent />
+        </WorkspaceProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

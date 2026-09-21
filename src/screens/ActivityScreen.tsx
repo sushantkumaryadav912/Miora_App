@@ -10,16 +10,21 @@ import { deleteDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { ActivitySkeleton } from '@/components/skeletons/ActivitySkeleton';
 import type { Transaction } from '@/types';
 
 type FilterType = 'all' | 'expense' | 'income';
 
 export function ActivityScreen() {
   const { profile, user } = useAuth();
-  const { transactions, categories, refreshTransactions } = useWorkspaceData();
+  const { transactions, categories, refreshTransactions, loading } = useWorkspaceData();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+
+  if (loading) {
+    return <ActivitySkeleton />;
+  }
 
   const filtered = useMemo(() => {
     let result = transactions;

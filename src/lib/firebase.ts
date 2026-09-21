@@ -67,9 +67,14 @@ function getAuthPersistence() {
 
 let authInstance;
 try {
-  authInstance = initializeAuth(firebaseApp, {
+  const { browserPopupRedirectResolver } = require('firebase/auth');
+  const authConfig: Record<string, any> = {
     persistence: getAuthPersistence(),
-  });
+  };
+  if (Platform.OS === 'web' && browserPopupRedirectResolver) {
+    authConfig.popupRedirectResolver = browserPopupRedirectResolver;
+  }
+  authInstance = initializeAuth(firebaseApp, authConfig);
 } catch {
   authInstance = getAuth(firebaseApp);
 }

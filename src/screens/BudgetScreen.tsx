@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
+import { BudgetSkeleton } from '@/components/skeletons/BudgetSkeleton';
 import type { Category, RecurringExpense, RecurringFrequency } from '@/types';
 
 const FREQUENCY_OPTIONS: { value: RecurringFrequency; label: string; desc: string }[] = [
@@ -52,11 +53,15 @@ function formatDateDisplay(dateStr?: string | null): string {
 
 export function BudgetScreen() {
   const { profile, user } = useAuth();
-  const { categories, transactions, recurring, refreshCategories, refreshRecurring } = useWorkspaceData();
+  const { categories, transactions, recurring, refreshCategories, refreshRecurring, loading } = useWorkspaceData();
   const [editingCat, setEditingCat] = useState<Category | null>(null);
   const [showAddCat, setShowAddCat] = useState(false);
   const [showAddRecurring, setShowAddRecurring] = useState(false);
   const [editingRecurring, setEditingRecurring] = useState<RecurringExpense | null>(null);
+
+  if (loading) {
+    return <BudgetSkeleton />;
+  }
 
   const summary = useMemo(
     () => (profile ? calculateBudgetSummary(profile, recurring, transactions) : null),

@@ -8,6 +8,7 @@ import { formatMoney, formatMoneyShort } from '@/lib/currencies';
 import { getGreeting, getCurrentMonthName } from '@/lib/format';
 import { getCategoryIcon } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
+import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton';
 
 type DashboardProps = {
   onNavigate: (tab: 'activity' | 'budget' | 'goals' | 'profile') => void;
@@ -35,11 +36,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const recentTxns = transactions.slice(0, 5);
 
   if (loading || !profile || !summary) {
-    return (
-      <View style={styles.loadingContainer}>
-        <Text style={styles.loadingText}>Loading your dashboard...</Text>
-      </View>
-    );
+    return <DashboardSkeleton />;
   }
 
   const spentPercentage = summary.monthlyTotal > 0

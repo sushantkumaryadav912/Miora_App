@@ -1,19 +1,58 @@
-import { type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, type ViewStyle, type StyleProp, type DimensionValue } from 'react-native';
 
 type SkeletonProps = {
-  className?: string;
+  width?: DimensionValue;
+  height?: DimensionValue;
+  borderRadius?: number;
+  style?: StyleProp<ViewStyle>;
 };
 
-export function Skeleton({ className = '' }: SkeletonProps) {
-  return <div className={`skeleton rounded-lg ${className}`} />;
-}
+export function Skeleton({
+  width = '100%',
+  height = 20,
+  borderRadius = 8,
+  style,
+}: SkeletonProps) {
+  const opacity = useRef(new Animated.Value(0.35)).current;
 
-export function SkeletonCard({ children }: { children?: ReactNode }) {
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.75,
+          duration: 850,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.35,
+          duration: 850,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [opacity]);
+
   return (
-    <div className="surface p-4 space-y-3">
-      <Skeleton className="h-4 w-1/3" />
-      <Skeleton className="h-8 w-2/3" />
-      <Skeleton className="h-2 w-full" />
-    </div>
+    <Animated.View
+      style={[
+        styles.skeleton,
+        {
+          width,
+          height,
+          borderRadius,
+          opacity,
+        },
+        style,
+      ]}
+    />
   );
 }
+
+const styles = StyleSheet.create({
+  skeleton: {
+    backgroundColor: '#D1D1D6',
+  },
+});
