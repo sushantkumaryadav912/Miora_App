@@ -16,6 +16,8 @@ const FORBIDDEN_PATTERNS = [
   /(^|\/)google-services\.json$/i,
   /(^|\/)GoogleService-Info\.plist$/i,
   /(^|\/)credentials\.json$/i,
+  /(^|\/)serviceAccountKey.*\.json$/i,
+  /(^|\/)firebase-debug.*\.log$/i,
   // Signing keys and keystores
   /\.keystore$/i,
   /\.jks$/i,
