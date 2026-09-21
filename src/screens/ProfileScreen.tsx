@@ -501,27 +501,43 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                   <Text style={styles.faqHeading}>Frequently Asked Questions</Text>
                   <FaqItem
                     question="How is Safe to Spend calculated?"
-                    answer="Safe to Spend = Monthly Income - Protected Savings - Committed Recurring Bills - Current Month Expenses."
+                    answer="Safe to Spend = (Monthly Income + Rollover Surplus) - Protected Savings - Committed Recurring Bills & EMIs - Current Month Expenses. It shows your exact disposable budget without risking your commitments."
                   />
                   <FaqItem
-                    question="How do category spending limits work?"
-                    answer="Set monthly limits for categories like Food or Shopping. As you log expenses, progress bars turn green, orange, and red if you exceed your limit."
+                    question="How does Unspent Surplus Rollover work?"
+                    answer="If you spend less than your monthly budget, you can carry forward the leftover surplus into next month. Enable 'Carry forward unspent surplus' in Profile -> Edit Financial Model to automatically boost your next month's Safe to Spend."
                   />
                   <FaqItem
-                    question="How do I pause or manage recurring expenses?"
-                    answer="Navigate to the Budget screen -> Recurring Expenses section. Tap the pause/play icon next to any subscription to toggle or resume it."
+                    question="How do I track Friends & Family Debts & Dues?"
+                    answer="Tap 'Friends & Family Dues' in Profile or Budget. You can track money lent (receivables) or borrowed (payables), view your net balance, filter active vs settled dues, and settle debts with 1 tap."
                   />
                   <FaqItem
-                    question="How do savings goals work?"
-                    answer="Create custom goals in the Goals tab with target amounts and dates. You can add one-time contributions anytime to reach your target faster."
+                    question="Can I track Loans and recurring EMIs?"
+                    answer="Yes! When adding or editing a recurring payment in the Budget tab, toggle 'This is a Loan / EMI' to specify the lender name, total installment count, and track your ongoing EMI progress."
                   />
                   <FaqItem
-                    question="Can I edit my monthly income and savings?"
-                    answer="Yes, open Profile -> Edit Financial Model to adjust your monthly income, monthly savings, or emergency fund targets."
+                    question="Where can I see visual spending charts & insights?"
+                    answer="Navigate to Profile -> Visual Analytics & Breakdown. You'll find interactive donut charts, category breakdowns, timeframe filters (This Month, Last Month, 3 Months, Year), payment method stats (UPI, Cards, Cash), and top merchant leaderboards."
+                  />
+                  <FaqItem
+                    question="How do 28-day mobile recharge cycles work?"
+                    answer="In the Budget tab, when creating a recurring bill, select the 'Every 28 Days' frequency option. Miora automatically recalculates due dates every 4 weeks to match telecom recharge plans."
+                  />
+                  <FaqItem
+                    question="How do Category Budget limits work?"
+                    answer="Set monthly spending limits for categories in Profile -> Manage Categories or the Budget tab. As you log expenses, progress bars dynamically reflect your consumption and warn you before exceeding limits."
+                  />
+                  <FaqItem
+                    question="How do Savings Goals and milestone contributions work?"
+                    answer="Create custom savings goals with target amounts and dates in the Goals tab. You can make milestone contributions anytime to reach targets faster and track deadlines on the Schedule Calendar."
+                  />
+                  <FaqItem
+                    question="Can I customize my monthly income, currency, or avatar?"
+                    answer="Yes! Tap 'Edit Financial Model' in Profile to update your monthly income, savings targets, and currency, or tap your profile avatar to pick a custom theme color."
                   />
                   <FaqItem
                     question="Is my financial data encrypted & private?"
-                    answer="Yes! All your transactions, budgets, and goals are encrypted and accessible strictly by your authenticated account."
+                    answer="Yes! All your transactions, recurring commitments, debts, and budgets are securely encrypted and accessible strictly by your authenticated account with isolated Firestore security rules."
                   />
 
                   <Text style={[styles.faqHeading, { marginTop: 12 }]}>Contact Support</Text>
