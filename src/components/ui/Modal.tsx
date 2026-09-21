@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useState } from 'react';
-import { Modal as RNModal, View, Text, Pressable, ScrollView, StyleSheet, Keyboard, Platform, type DimensionValue } from 'react-native';
+import { type ReactNode } from 'react';
+import { Modal as RNModal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, type DimensionValue } from 'react-native';
 import { X } from 'lucide-react-native';
 
 type ModalProps = {
@@ -13,36 +13,9 @@ type ModalProps = {
 };
 
 export function Modal({ open, onClose, title, children, footer, heightPercent }: ModalProps) {
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  useEffect(() => {
-    // Listen for keyboard show/hide and capture the exact keyboard height.
-    // We then add this as paddingBottom to the ScrollView so the content
-    // shifts up by exactly the keyboard size — no guessing, no layout jumps.
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      setKeyboardHeight(e.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardHeight(0);
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  // Reset keyboard height when modal closes so it doesn't persist
-  useEffect(() => {
-    if (!open) setKeyboardHeight(0);
-  }, [open]);
-
   if (!open) return null;
 
-  const contentStyleOverrides = heightPercent ? { minHeight: heightPercent, maxHeight: heightPercent } : undefined;
+  const contentStyleOverrides = heightPercent ? { height: heightPercent, maxHeight: '90%' as DimensionValue } : undefined;
 
   return (
     <RNModal
@@ -51,7 +24,10 @@ export function Modal({ open, onClose, title, children, footer, heightPercent }:
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.overlay}
+      >
         <Pressable style={styles.backdrop} onPress={onClose} />
 
         <View style={[styles.content, contentStyleOverrides]}>
@@ -68,12 +44,7 @@ export function Modal({ open, onClose, title, children, footer, heightPercent }:
 
           <ScrollView
             style={styles.body}
-            contentContainerStyle={[
-              styles.bodyContent,
-              // Add exactly the keyboard height as bottom padding so the last
-              // input field is always scrollable above the keyboard.
-              keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
-            ]}
+            contentContainerStyle={styles.bodyContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
@@ -83,7 +54,7 @@ export function Modal({ open, onClose, title, children, footer, heightPercent }:
 
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </RNModal>
   );
 }
@@ -105,8 +76,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    minHeight: '75%',
-    maxHeight: '92%',
+    maxHeight: '90%',
+    width: '100%',
     borderWidth: 1,
     borderColor: '#E5E5EA',
     shadowColor: '#000000',
@@ -145,12 +116,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#F2F2F7',
   },
   body: {
-    flex: 1,
+    flexShrink: 1,
   },
   bodyContent: {
-    flexGrow: 1,
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingTop: 16,
+    paddingBottom: 40,
   },
   footer: {
     paddingHorizontal: 20,

@@ -444,8 +444,7 @@ function RecurringEditorModal({ recurring, uid, categories, currency, onClose, o
 
   return (
     <Modal open onClose={onClose} title={recurring ? 'Edit Recurring Payment' : 'Add Recurring Payment'} heightPercent="75%">
-      <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={styles.modalForm}>
+      <View style={styles.modalForm}>
           <Input label="Payment Name" value={name} onChangeText={setName} placeholder="e.g. Mobile Plan, Netflix, Rent" />
           <Input label={`Amount (${currency})`} keyboardType="numeric" value={amount} onChangeText={setAmount} placeholder="0" />
 
@@ -592,7 +591,6 @@ function RecurringEditorModal({ recurring, uid, categories, currency, onClose, o
             </Button>
           </View>
         </View>
-      </ScrollView>
     </Modal>
   );
 }
