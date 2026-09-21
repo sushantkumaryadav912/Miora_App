@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
@@ -57,10 +57,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     : '#007AFF';
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
+    <View style={styles.container}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -258,7 +255,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </Card>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { addDoc } from 'firebase/firestore';
 import { userCollection } from '@/lib/firebase';
@@ -26,9 +26,13 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
 
 const QUICK_AMOUNTS = [50, 100, 200, 500];
 
+const CURRENCIES_REF: Record<string, string> = {
+  USD: '$', INR: '₹', EUR: '€', GBP: '£', CAD: 'C$', AUD: 'A$', SGD: 'S$', AED: 'AED', NPR: 'रू',
+};
+
 export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const { user, profile } = useAuth();
-  const { categories, refreshTransactions } = useWorkspaceData();
+  const { categories, refreshTransactions, loading: dataLoading } = useWorkspaceData();
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
   const [categoryId, setCategoryId] = useState<string>('');
@@ -91,7 +95,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const currencySymbol = profile ? (CURRENCIES_REF[profile.currency] ?? '$') : '$';
 
   return (
-    <Modal open={open} onClose={onClose} title="Quick Spend">
+    <Modal open={open} onClose={onClose} title="Quick Spend" heightPercent="75%">
       {success ? (
         <View style={styles.successContainer}>
           <View style={styles.successIconCircle}>
@@ -143,26 +147,32 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
           {/* Category */}
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Category</Text>
-            <View style={styles.grid}>
-              {categories.map((cat) => {
-                const Icon = getCategoryIcon(cat.icon);
-                const selected = categoryId === cat.id;
-                return (
-                  <Pressable
-                    key={cat.id}
-                    onPress={() => setCategoryId(selected ? '' : cat.id)}
-                    style={[styles.gridItem, selected && styles.gridItemSelected]}
-                  >
-                    <View style={[styles.categoryIconCircle, { backgroundColor: cat.color + '20' }]}>
-                      <Icon size={16} color={cat.color} />
-                    </View>
-                    <Text style={[styles.gridItemLabel, selected && styles.gridItemLabelSelected]} numberOfLines={1}>
-                      {cat.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            {dataLoading ? (
+              <ActivityIndicator size="small" color="#007AFF" style={styles.loadingIndicator} />
+            ) : categories.length === 0 ? (
+              <Text style={styles.emptyHint}>No categories yet — add some in Budget.</Text>
+            ) : (
+              <View style={styles.grid}>
+                {categories.map((cat) => {
+                  const Icon = getCategoryIcon(cat.icon);
+                  const selected = categoryId === cat.id;
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      onPress={() => setCategoryId(selected ? '' : cat.id)}
+                      style={[styles.gridItem, selected && styles.gridItemSelected]}
+                    >
+                      <View style={[styles.categoryIconCircle, { backgroundColor: cat.color + '20' }]}>
+                        <Icon size={16} color={cat.color} />
+                      </View>
+                      <Text style={[styles.gridItemLabel, selected && styles.gridItemLabelSelected]} numberOfLines={1}>
+                        {cat.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
           </View>
 
           {/* Payment method */}
@@ -204,6 +214,16 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
 const styles = StyleSheet.create({
   formContainer: {
     gap: 16,
+    minHeight: 300,
+  },
+  loadingIndicator: {
+    marginVertical: 12,
+    alignSelf: 'flex-start',
+  },
+  emptyHint: {
+    fontSize: 13,
+    color: '#8E8E93',
+    fontStyle: 'italic',
   },
   successContainer: {
     alignItems: 'center',
@@ -351,7 +371,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-
-const CURRENCIES_REF: Record<string, string> = {
-  USD: '$', INR: '₹', EUR: '€', GBP: '£', CAD: 'C$', AUD: 'A$', SGD: 'S$', AED: 'AED', NPR: 'रू',
-};

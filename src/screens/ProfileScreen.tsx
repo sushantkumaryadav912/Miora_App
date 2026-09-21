@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, Pressable, Switch, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, Switch, StyleSheet } from 'react-native';
 import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus } from 'lucide-react-native';
 import { addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
@@ -130,10 +130,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
     : '#007AFF';
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
+    <View style={styles.container}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -499,7 +496,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           </Modal>
         ) : null}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

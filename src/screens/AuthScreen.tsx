@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, Image } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, Image } from 'react-native';
 import { Mail, Lock, User as UserIcon, Eye, EyeOff } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '@/context/AuthContext';
@@ -81,10 +81,7 @@ export function AuthScreen({}: AuthScreenProps) {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.flex}
-    >
+    <View style={styles.flex}>
       <StatusBar barStyle="dark-content" backgroundColor="#F2F2F7" translucent={false} />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
@@ -188,7 +185,7 @@ export function AuthScreen({}: AuthScreenProps) {
           </View>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

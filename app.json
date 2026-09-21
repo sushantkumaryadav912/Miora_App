@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "com.miora.app",
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "./public/icon.png",
         "backgroundColor": "#ffffff"

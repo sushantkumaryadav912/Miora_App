@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Calendar, Pause, Play, Trash2, Edit3, Clock, Check } from 'lucide-react-native';
 import { updateDoc, deleteDoc, addDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
@@ -69,10 +69,7 @@ export function BudgetScreen() {
   );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
+    <View style={styles.container}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -224,7 +221,7 @@ export function BudgetScreen() {
           />
         ) : null}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

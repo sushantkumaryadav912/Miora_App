@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Target, Trash2, TrendingUp, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { deleteDoc, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
@@ -30,10 +30,7 @@ export function GoalsScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
+    <View style={styles.container}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -192,7 +189,7 @@ export function GoalsScreen() {
           />
         ) : null}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -275,9 +272,6 @@ function getItemsForDate(
           return true;
         }
       }
-    }
-    if (g.monthly_contribution > 0 && targetDay === 1 && g.current_amount < g.target_amount) {
-      return true;
     }
     return false;
   });
