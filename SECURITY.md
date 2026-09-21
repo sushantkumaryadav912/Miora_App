@@ -78,11 +78,14 @@ Storage paths directly mirror the user scoping established in Firestore:
 ## 4. Deployment Configuration (`firebase.json`)
 
 The repository root includes `firebase.json` linking the rules to Firebase services:
+The repository root includes `firebase.json` linking the rules and indexes to Firebase services:
 
 ```json
 {
   "firestore": {
     "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "storage": {
     "rules": "storage.rules"
@@ -90,15 +93,29 @@ The repository root includes `firebase.json` linking the rules to Firebase servi
 }
 ```
 
+### Environment & Project Configuration (`.firebaserc`)
+The `.firebaserc` file contains the Firebase project alias configuration:
+```json
+{
+  "projects": {
+    "default": "YOUR_FIREBASE_PROJECT_ID"
+  }
+}
+```
+> [!IMPORTANT]
+> Maintainers must replace `YOUR_FIREBASE_PROJECT_ID` with the actual Firebase project ID for each deployment environment (e.g. via `firebase use <project-id>` or editing `.firebaserc`).
+
 ### Deployment Commands
 
 To deploy security rules to your active Firebase project:
+To deploy security rules and indexes to your active Firebase project:
 
 ```bash
 # Authenticate (if not already logged in)
 firebase login
 
 # Select target project environment
+# Set or switch active project
 firebase use <project-id-or-alias>
 
 # Deploy both Firestore and Storage rules
@@ -107,6 +124,8 @@ firebase deploy --only firestore:rules,storage
 # Or deploy individually
 firebase deploy --only firestore:rules
 firebase deploy --only storage
+# Deploy rules and indexes
+firebase deploy --only firestore:rules,firestore:indexes,storage
 ```
 
 ---
@@ -117,4 +136,45 @@ firebase deploy --only storage
 - **Active Backend**: Firebase (Cloud Firestore, Firebase Authentication, Firebase Storage) is the active and operational backend for Miora.
 - **Inactive Reference**: The Supabase schema located at `supabase/migrations/20260919175959_miora_schema.sql` is **inactive** and not connected to the running application. It is preserved solely as an architectural reference for data modeling, ownership structures, and workspace RLS logic.
 Miora is built entirely on **Firebase** (Cloud Firestore, Firebase Authentication, and Firebase Storage). All server-side authorization, database persistence, and file storage are natively handled by Firebase services and guarded by `firestore.rules` and `storage.rules`. No legacy backend systems or external database dependencies exist.
+
+---
+
+## 6. Secret Exposure Prevention & Automated Scanning
+
+To prevent sensitive credentials and private keys from being accidentally committed:
+- **`.gitignore` Enforcements**: Explicitly ignores `.env`, `.env*.local`, `credentials.json`, `google-services.json`, `GoogleService-Info.plist`, `*.keystore`, `*.jks`, `*.p12`, and `*.mobileprovision` generated during `expo prebuild` or `eas credentials`.
+- **Pre-Commit Secret Scan**: An automated secret verification script is registered in `package.json`:
+  ```bash
+  npm run check:secrets
+  ```
+  Developers and CI pipelines must run `npm run check:secrets` to confirm no credentials or secret files are tracked in Git.
+
+---
+
+## 7. Dependency Pin Integrity
+
+All project dependencies have been verified against the official npm registry (`registry.npmjs.org`):
+- `typescript` `~6.0.3` (verified published release)
+- `@types/node` `^26.6.2` (verified published release)
+- `react` / `react-dom` `19.2.3` (verified published release)
+- `react-native` `0.86.3` (verified published release)
+- `expo` `~57.0.0` (verified published release)
+
+Install-time scripts remain guarded by the `allowScripts` allowlist in `package.json`.
+
+---
+
+## 8. Web Client Content Security Policy & PII Protection
+
+### Content Security Policy (CSP)
+A strict `Content-Security-Policy` meta header is enforced in `index.html`:
+- **`script-src 'self'`**: Execution is strictly restricted to the application's own origin; no untrusted third-party scripts or inline executable blocks are permitted.
+- **`connect-src`**: Whitelists only Firebase Authentication endpoints (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`), Firestore (`firestore.googleapis.com`), Firebase Realtime / WebChannel endpoints, and Firebase Storage.
+- **`frame-src`**: Whitelists `accounts.google.com` and Firebase auth domains to support Google Sign-In popups and redirect flows.
+- **`style-src` / `font-src`**: Restricts stylesheets to `'self'`, `'unsafe-inline'` (for React Native Web style injection), and Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`).
+
+### Production Error Logging & PII Sanitization
+In `src/context/AuthContext.tsx`:
+- Verbose error dumps are gated behind `isDev` (`__DEV__`).
+- In production builds, error logs are sanitized to output only error codes or generic descriptions, preventing accidental exposure of tokens, email addresses, or user personal identifiers in browser or device logs.
 

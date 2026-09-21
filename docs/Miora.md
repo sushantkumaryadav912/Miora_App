@@ -311,6 +311,7 @@ Do not introduce a traditional Node.js/Express backend unless genuinely required
 > [!NOTE]
 > **Active Backend Architecture**: Firebase/Firestore is the active backend for Miora. The Supabase schema in `supabase/migrations/` is not wired into the app and is retained strictly as an inactive reference for data modeling and security rules logic.
 > **Active Backend Architecture**: Miora has completely switched to Firebase (Cloud Firestore, Firebase Authentication, Firebase Storage) as its sole cloud backend. No external or legacy database dependencies are wired into the app.
+> **Backend Migration**: The project moved from Supabase to Firebase/Firestore as its cloud backend. Firestore Security Rules replace the former Postgres Row-Level Security (RLS) policies for server-side access control.
 
 ## Authentication
 
@@ -1633,6 +1634,7 @@ The Firebase security rules (`firestore.rules` and `storage.rules`) defined in `
   - Grants access to `users/{uid}` and all child subcollections (`categories`, `transactions`, `recurring`, `goals`, etc.) only when `request.auth != null && request.auth.uid == uid`.
   - Implements extensible workspace membership functions inspired by `supabase/migrations/20260919175959_miora_schema.sql` to support future shared workspaces.
   - Implements extensible workspace membership functions to support future shared workspaces.
+  - Replaces former Postgres Row-Level Security (RLS) policies with declarative Firestore rules.
 - **Storage Rules (`storage.rules`)**:
   - Denies all reads and writes by default.
   - Enforces path-scoping to `users/{uid}/**`, ensuring users can only read and write their own assets.
@@ -1640,6 +1642,7 @@ The Firebase security rules (`firestore.rules` and `storage.rules`) defined in `
 > [!NOTE]
 > See [SECURITY.md](../SECURITY.md) for full deployment commands and architectural specifications. Note that Firebase/Firestore is the active backend; the Supabase schema in `supabase/migrations/` is not wired into the app and is retained strictly as an inactive architectural reference.
 > See [SECURITY.md](../SECURITY.md) for full deployment commands and architectural specifications. Miora has completely transitioned to Firebase as its cloud backend.
+> See [SECURITY.md](../SECURITY.md) for full deployment commands and architectural specifications. The project moved from Supabase to Firebase/Firestore, and Firestore Security Rules now enforce server-side access control.
 
 A user must only be able to access:
 

@@ -17,13 +17,17 @@ import type { Profile } from '@/types';
 
 // Safely lazy-load expo-web-browser to avoid EventEmitter crash on builds missing native module
 let WebBrowser: typeof import('expo-web-browser') | null = null;
+const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+
 try {
   WebBrowser = require('expo-web-browser');
   if (WebBrowser && typeof WebBrowser.maybeCompleteAuthSession === 'function') {
     WebBrowser.maybeCompleteAuthSession();
   }
 } catch (err) {
-  console.warn('Expo WebBrowser native module not linked in this binary build:', err);
+  if (isDev) {
+    console.warn('Expo WebBrowser native module not linked in this binary build:', err);
+  }
   WebBrowser = null;
 }
 
@@ -54,8 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setProfile(null);
       }
-    } catch (err) {
-      console.error('Failed to load profile:', err);
+    } catch (err: any) {
+      if (isDev) {
+        console.error('Failed to load profile:', err);
+      } else {
+        console.error('Failed to load profile. Code:', err?.code || 'unknown');
+      }
     }
   }
 
@@ -169,7 +177,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       return { error: null };
     } catch (err: any) {
-      console.error('Google Sign-In Error:', err);
+      if (isDev) {
+        console.error('Google Sign-In Error:', err);
+      } else {
+        console.error('Google Sign-In Error code:', err?.code || 'auth_error');
+      }
       return { error: err.message ?? 'Google Sign-In failed' };
     }
   }

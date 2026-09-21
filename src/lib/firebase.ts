@@ -10,8 +10,6 @@ import {
   getAuth,
   browserLocalPersistence,
   inMemoryPersistence,
-  // @ts-expect-error getReactNativePersistence is exported in the React Native build of firebase/auth
-  getReactNativePersistence,
 } from 'firebase/auth';
 import { getFirestore, collection, doc } from 'firebase/firestore';
 import { Platform } from 'react-native';
@@ -25,6 +23,29 @@ const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '',
 };
 
+/**
+ * Startup Validation Guard
+ * Validates that required Firebase configuration fields are present before initialization.
+ * Prevents a silent, misconfigured client from running without valid Auth or Firestore connections.
+ */
+function validateFirebaseConfig(config: typeof firebaseConfig): void {
+  const missing: string[] = [];
+  if (!config.apiKey) missing.push('EXPO_PUBLIC_FIREBASE_API_KEY');
+  if (!config.projectId) missing.push('EXPO_PUBLIC_FIREBASE_PROJECT_ID');
+  if (!config.appId) missing.push('EXPO_PUBLIC_FIREBASE_APP_ID');
+
+  if (missing.length > 0) {
+    throw new Error(
+      `[Firebase Initialization Error]: Missing required Firebase configuration environment variable(s): ${missing.join(', ')}. ` +
+      `Ensure these variables are defined in your .env file or build environment.`
+    );
+  }
+}
+
+if (getApps().length === 0) {
+  validateFirebaseConfig(firebaseConfig);
+}
+
 export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 function getAuthPersistence() {
@@ -32,9 +53,10 @@ function getAuthPersistence() {
     return browserLocalPersistence;
   }
   try {
-    // Require lazily so top-level module load does not throw if native AsyncStorage is null
+    // Require lazily so top-level module load does not throw on web builds
     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    if (AsyncStorage) {
+    const { getReactNativePersistence } = require('firebase/auth');
+    if (AsyncStorage && typeof getReactNativePersistence === 'function') {
       return getReactNativePersistence(AsyncStorage);
     }
   } catch (err) {
