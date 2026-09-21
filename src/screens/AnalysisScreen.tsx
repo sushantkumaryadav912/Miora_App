@@ -1,16 +1,12 @@
 import { useState, useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Dimensions } from 'react-native';
-import Svg, { G, Path, Circle, Rect, Line, Text as SvgText } from 'react-native-svg';
+import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import Svg, { G, Circle } from 'react-native-svg';
 import {
   ChevronLeft,
   PieChart as PieIcon,
   TrendingUp,
   CreditCard,
   Calendar,
-  DollarSign,
-  ArrowUpRight,
-  Store,
-  Layers,
   Award,
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
@@ -18,7 +14,6 @@ import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { formatMoney } from '@/lib/currencies';
 import { getCategoryIcon } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
-import type { Transaction } from '@/types';
 
 type TimeRange = 'this_month' | 'last_month' | '3_months' | 'year' | 'all';
 
@@ -233,10 +228,14 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <View style={styles.container}>
-      {/* Sleek Top Header Bar */}
+      {/* Mobile Top Header Navigation Bar */}
       <View style={styles.topHeaderBar}>
-        <Pressable onPress={onBack} style={styles.backButton}>
-          <ChevronLeft size={22} color="#007AFF" strokeWidth={2.4} />
+        <Pressable
+          onPress={onBack}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+        >
+          <ChevronLeft size={22} color="#007AFF" strokeWidth={2.6} />
           <Text style={styles.backButtonText}>Profile</Text>
         </Pressable>
         <Text style={styles.headerTitle}>Expense Analysis</Text>
@@ -248,28 +247,41 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Time Period Filter Pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillScroll}>
-          {TIME_RANGES.map((r) => (
-            <Pressable
-              key={r.key}
-              onPress={() => {
-                setTimeRange(r.key);
-                setSelectedCatId(null);
-              }}
-              style={[styles.filterPill, timeRange === r.key && styles.filterPillActive]}
-            >
-              <Text style={[styles.filterPillText, timeRange === r.key && styles.filterPillTextActive]}>
-                {r.label}
-              </Text>
-            </Pressable>
-          ))}
+        {/* Time Period Filter Carousel Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterPillScroll}
+        >
+          {TIME_RANGES.map((r) => {
+            const active = timeRange === r.key;
+            return (
+              <Pressable
+                key={r.key}
+                onPress={() => {
+                  setTimeRange(r.key);
+                  setSelectedCatId(null);
+                }}
+                style={({ pressed }) => [
+                  styles.filterPill,
+                  active && styles.filterPillActive,
+                  pressed && styles.filterPillPressed,
+                ]}
+              >
+                <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                  {r.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
         {/* Hero Summary Card */}
         <View style={styles.heroSummaryCard}>
           <View style={styles.heroTopRow}>
-            <Text style={styles.heroSummaryLabel}>Total Spent ({TIME_RANGES.find((r) => r.key === timeRange)?.label})</Text>
+            <Text style={styles.heroSummaryLabel}>
+              Total Spent ({TIME_RANGES.find((r) => r.key === timeRange)?.label})
+            </Text>
             <View style={styles.heroBadge}>
               <Text style={styles.heroBadgeText}>{filteredTxns.length} txns</Text>
             </View>
@@ -285,18 +297,20 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatSub}>Avg Transaction</Text>
+              <Text style={styles.heroStatSub}>Avg Txn</Text>
               <Text style={styles.heroStatVal}>{formatMoney(Math.round(avgTxnSize), currency)}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStatItem}>
               <Text style={styles.heroStatSub}>Top Category</Text>
-              <Text style={styles.heroStatVal} numberOfLines={1}>{topCategory ? topCategory.name : 'None'}</Text>
+              <Text style={styles.heroStatVal} numberOfLines={1}>
+                {topCategory ? topCategory.name : 'None'}
+              </Text>
             </View>
           </View>
         </View>
 
-        {/* SECTION 1: Category Breakdown Donut / Pie Chart */}
+        {/* SECTION 1: Category Breakdown Donut Chart */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <PieIcon size={18} color="#007AFF" />
@@ -310,14 +324,13 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
               </View>
             ) : (
               <>
-                {/* SVG Donut Chart */}
+                {/* Responsive SVG Donut Chart */}
                 <View style={styles.donutContainer}>
                   <DonutChart
                     data={categoryStats.list}
                     total={categoryStats.totalExpense}
                     currency={currency}
                     selectedId={selectedCatId}
-                    onSelect={(id) => setSelectedCatId(selectedCatId === id ? null : id)}
                   />
                 </View>
 
@@ -330,7 +343,11 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
                       <Pressable
                         key={cat.id}
                         onPress={() => setSelectedCatId(isSelected ? null : cat.id)}
-                        style={[styles.catRowItem, isSelected && styles.catRowItemSelected]}
+                        style={({ pressed }) => [
+                          styles.catRowItem,
+                          isSelected && styles.catRowItemSelected,
+                          pressed && styles.catRowItemPressed,
+                        ]}
                       >
                         <View style={[styles.catIconCircle, { backgroundColor: cat.color + '20' }]}>
                           <Icon size={16} color={cat.color} />
@@ -361,7 +378,7 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
           </Card>
         </View>
 
-        {/* SECTION 2: Monthly Spending Trends (Bar Chart) */}
+        {/* SECTION 2: 6-Month Spending Trend Bar Chart */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <TrendingUp size={18} color="#007AFF" />
@@ -373,7 +390,6 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
               <MonthlyBarChart
                 months={monthlyTrends.months}
                 maxTotal={monthlyTrends.maxTotal}
-                currency={currency}
               />
             </View>
           </Card>
@@ -409,7 +425,7 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
           </View>
         ) : null}
 
-        {/* SECTION 4: Day of the Week Habits */}
+        {/* SECTION 4: Day of Week Spending Habits */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Calendar size={18} color="#007AFF" />
@@ -425,7 +441,7 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
                       style={[
                         styles.dowBarFill,
                         {
-                          height: `${Math.max(6, item.heightPct)}%`,
+                          height: `${Math.max(8, item.heightPct)}%`,
                           backgroundColor: item.isWeekend ? '#FF9500' : '#007AFF',
                         },
                       ]}
@@ -451,7 +467,12 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
             <Card padding="none">
               {topMerchants.map((m, idx) => (
                 <View key={m.name} style={[styles.merchantRow, idx > 0 && styles.merchantBorder]}>
-                  <View style={[styles.rankBadge, idx === 0 && { backgroundColor: '#FFD700' }, idx === 1 && { backgroundColor: '#C0C0C0' }, idx === 2 && { backgroundColor: '#CD7F32' }]}>
+                  <View style={[
+                    styles.rankBadge,
+                    idx === 0 && { backgroundColor: '#FFD700' },
+                    idx === 1 && { backgroundColor: '#C0C0C0' },
+                    idx === 2 && { backgroundColor: '#CD7F32' },
+                  ]}>
                     <Text style={[styles.rankText, idx < 3 && { color: '#FFFFFF', fontWeight: '800' }]}>
                       #{idx + 1}
                     </Text>
@@ -472,23 +493,22 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
 }
 
 // -------------------------------------------------------------
-// Donut Chart Component using SVG geometry
+// Responsive SVG Donut Chart
 // -------------------------------------------------------------
 function DonutChart({
   data,
   total,
   currency,
   selectedId,
-  onSelect,
 }: {
   data: { id: string; name: string; total: number; percentage: number; color: string }[];
   total: number;
   currency: string;
   selectedId: string | null;
-  onSelect: (id: string) => void;
 }) {
-  const size = 200;
-  const strokeWidth = 26;
+  const { width: screenWidth } = useWindowDimensions();
+  const size = Math.min(210, screenWidth - 100);
+  const strokeWidth = 24;
   const radius = (size - strokeWidth) / 2;
   const center = size / 2;
   const circumference = 2 * Math.PI * radius;
@@ -498,10 +518,10 @@ function DonutChart({
   let accumulatedPercent = 0;
 
   return (
-    <View style={styles.donutWrapper}>
+    <View style={[styles.donutWrapper, { width: size, height: size }]}>
       <Svg width={size} height={size}>
         <G rotation="-90" origin={`${center}, ${center}`}>
-          {/* Background circle */}
+          {/* Background track circle */}
           <Circle
             cx={center}
             cy={center}
@@ -544,7 +564,9 @@ function DonutChart({
           <>
             <Text style={styles.donutCenterSub} numberOfLines={1}>{selectedItem.name}</Text>
             <Text style={styles.donutCenterVal}>{formatMoney(selectedItem.total, currency)}</Text>
-            <Text style={[styles.donutCenterPct, { color: selectedItem.color }]}>{Math.round(selectedItem.percentage)}%</Text>
+            <Text style={[styles.donutCenterPct, { color: selectedItem.color }]}>
+              {Math.round(selectedItem.percentage)}%
+            </Text>
           </>
         ) : (
           <>
@@ -559,25 +581,22 @@ function DonutChart({
 }
 
 // -------------------------------------------------------------
-// Monthly Bar Chart Component using SVG
+// Mobile Monthly Bar Chart Component
 // -------------------------------------------------------------
 function MonthlyBarChart({
   months,
   maxTotal,
-  currency,
 }: {
   months: { label: string; total: number }[];
   maxTotal: number;
-  currency: string;
 }) {
-  const chartHeight = 140;
-  const barWidth = 32;
+  const chartHeight = 130;
 
   return (
     <View style={styles.barChartContainer}>
       <View style={styles.barsRow}>
         {months.map((m, i) => {
-          const heightPct = maxTotal > 0 ? (m.total / maxTotal) * (chartHeight - 30) : 0;
+          const heightPct = maxTotal > 0 ? (m.total / maxTotal) * (chartHeight - 34) : 0;
           const isLatest = i === months.length - 1;
 
           return (
@@ -615,7 +634,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 32,
+    paddingBottom: 110, // Generous padding to clear the floating bottom pill navigation bar on mobile
     gap: 16,
   },
   topHeaderBar: {
@@ -623,7 +642,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: Platform.OS === 'ios' ? 12 : 14,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E5EA',
@@ -635,6 +654,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingRight: 8,
   },
+  backButtonPressed: {
+    opacity: 0.6,
+  },
   backButtonText: {
     fontSize: 16,
     color: '#007AFF',
@@ -644,6 +666,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: '#1C1C1E',
+    letterSpacing: -0.2,
   },
   headerSpacer: {
     width: 60,
@@ -654,7 +677,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   filterPill: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: '#FFFFFF',
@@ -664,6 +687,10 @@ const styles = StyleSheet.create({
   filterPillActive: {
     backgroundColor: '#007AFF',
     borderColor: '#007AFF',
+  },
+  filterPillPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.96 }],
   },
   filterPillText: {
     fontSize: 13,
@@ -768,18 +795,19 @@ const styles = StyleSheet.create({
   donutWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
     position: 'relative',
+    alignSelf: 'center',
   },
   donutContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 12,
   },
   donutCenter: {
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 120,
+    width: 110,
   },
   donutCenterSub: {
     fontSize: 11,
@@ -805,7 +833,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   categoryBreakdownList: {
-    gap: 10,
+    gap: 8,
     marginTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#F2F2F7',
@@ -814,13 +842,16 @@ const styles = StyleSheet.create({
   catRowItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
     borderRadius: 10,
     gap: 10,
   },
   catRowItemSelected: {
     backgroundColor: '#EAF3FF',
+  },
+  catRowItemPressed: {
+    opacity: 0.75,
   },
   catIconCircle: {
     width: 32,
@@ -865,10 +896,10 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   trendChartContainer: {
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   barChartContainer: {
-    height: 140,
+    height: 130,
     justifyContent: 'flex-end',
   },
   barsRow: {
@@ -876,7 +907,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     height: '100%',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
   },
   barCol: {
     alignItems: 'center',
@@ -891,8 +922,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   barTrack: {
-    width: 24,
-    height: 90,
+    width: 22,
+    height: 80,
     backgroundColor: '#F2F2F7',
     borderRadius: 6,
     justifyContent: 'flex-end',

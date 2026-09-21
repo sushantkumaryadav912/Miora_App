@@ -22,10 +22,6 @@ export function ActivityScreen() {
   const [filter, setFilter] = useState<FilterType>('all');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
-  if (loading) {
-    return <ActivitySkeleton />;
-  }
-
   const filtered = useMemo(() => {
     let result = transactions;
     if (filter !== 'all') result = result.filter((t) => t.type === filter);
@@ -50,6 +46,10 @@ export function ActivityScreen() {
     });
     return Object.entries(groups);
   }, [filtered]);
+
+  if (loading) {
+    return <ActivitySkeleton />;
+  }
 
   async function handleDelete(id: string) {
     if (!user) return;

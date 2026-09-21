@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet } from 'react-native';
-import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus } from 'lucide-react-native';
+import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, PieChart, Users } from 'lucide-react-native';
 import { addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
@@ -12,6 +12,8 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
+import { AnalysisScreen } from '@/screens/AnalysisScreen';
+import { DebtsScreen } from '@/screens/DebtsScreen';
 import {
   scheduleDailyReminderNotification,
   scheduleBudgetAlertNotification,
@@ -49,12 +51,17 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   const [editingMoney, setEditingMoney] = useState(false);
   const [monthlyAmount, setMonthlyAmount] = useState(String(profile?.monthly_amount ?? ''));
   const [savingsAmount, setSavingsAmount] = useState(String(profile?.savings_amount ?? ''));
+  const [rolloverEnabled, setRolloverEnabled] = useState(profile?.rollover_enabled ?? false);
   const [savingMoney, setSavingMoney] = useState(false);
 
   // Category management states
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [showAddCategory, setShowAddCategory] = useState(false);
+
+  // Analytics & Debts state
+  const [showAnalysis, setShowAnalysis] = useState(false);
+  const [showDebts, setShowDebts] = useState(false);
 
   // Notifications modal states
   const [showNotifications, setShowNotifications] = useState(false);
@@ -89,6 +96,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
       await updateProfile({
         monthly_amount: parseFloat(monthlyAmount) || 0,
         savings_amount: parseFloat(savingsAmount) || 0,
+        rollover_enabled: rolloverEnabled,
       });
       setEditingMoney(false);
     } catch (err) {
@@ -121,6 +129,14 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
       console.error('Failed to submit support ticket:', err);
       setSendingSupport(false);
     }
+  }
+
+  if (showAnalysis) {
+    return <AnalysisScreen onBack={() => setShowAnalysis(false)} />;
+  }
+
+  if (showDebts) {
+    return <DebtsScreen onBack={() => setShowDebts(false)} />;
   }
 
   if (!profile) return null;
@@ -171,12 +187,32 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           </View>
         </Card>
 
+        {/* Insights & Analytics */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Insights & Analytics</Text>
+          <Card padding="none">
+            <Row
+              icon={<PieChart size={18} color="#007AFF" />}
+              label="Expense Analysis"
+              value="Charts & Trends"
+              onPress={() => setShowAnalysis(true)}
+            />
+            <Row
+              icon={<Users size={18} color="#007AFF" />}
+              label="Friends & Family Dues"
+              value="Debts & Loans"
+              onPress={() => setShowDebts(true)}
+            />
+          </Card>
+        </View>
+
         {/* Financial Model */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Financial Model</Text>
           <Card padding="none">
             <Row icon={<Wallet size={18} color="#007AFF" />} label="Monthly income" value={formatMoney(profile.monthly_amount, profile.currency)} />
             <Row icon={<Shield size={18} color="#34C759" />} label="Monthly savings" value={formatMoney(profile.savings_amount, profile.currency)} />
+            <Row icon={<Shield size={18} color="#5856D6" />} label="Surplus rollover" value={profile.rollover_enabled ? 'Enabled' : 'Disabled'} />
             <Row icon={<Shield size={18} color="#FF9500" />} label="Emergency target" value={formatMoney(profile.emergency_target, profile.currency)} />
             <Row icon={<Shield size={18} color="#5856D6" />} label="Emergency monthly" value={formatMoney(profile.emergency_monthly, profile.currency)} />
             <View style={styles.editBtnBox}>
@@ -286,6 +322,23 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                 value={savingsAmount}
                 onChangeText={setSavingsAmount}
               />
+
+              <View style={styles.rolloverBox}>
+                <View style={styles.rolloverHeader}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.rolloverTitle}>Carry-Forward Surplus (Rollover)</Text>
+                    <Text style={styles.rolloverDesc}>
+                      Automatically rolls unspent budget from previous months into the new month's safe-to-spend pool.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={rolloverEnabled}
+                    onValueChange={setRolloverEnabled}
+                    trackColor={{ false: '#E5E5EA', true: '#34C759' }}
+                  />
+                </View>
+              </View>
+
               <Button fullWidth onPress={handleSaveMoney} loading={savingMoney} disabled={savingMoney}>
                 Save Changes
               </Button>
@@ -1199,5 +1252,28 @@ const styles = StyleSheet.create({
   goalProgressFill: {
     height: '100%',
     borderRadius: 2,
+  },
+  rolloverBox: {
+    padding: 12,
+    backgroundColor: '#E7F9ED',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#34C75930',
+  },
+  rolloverHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rolloverTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  rolloverDesc: {
+    fontSize: 12,
+    color: '#6E6E73',
+    marginTop: 2,
+    lineHeight: 16,
   },
 });

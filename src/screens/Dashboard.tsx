@@ -90,6 +90,13 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           <Text style={styles.heroAmount}>
             {formatMoney(summary.safeToSpend, profile.currency)}
           </Text>
+          {summary.rolloverAmount && summary.rolloverAmount > 0 ? (
+            <View style={styles.heroRolloverBadge}>
+              <Text style={styles.heroRolloverText}>
+                +{formatMoney(summary.rolloverAmount, profile.currency)} surplus rolled over
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.heroMetaRow}>
             <View style={styles.heroMetaItem}>
               <Calendar size={14} color="#EAF3FF" />
@@ -370,6 +377,20 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: -0.6,
+  },
+  heroRolloverBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  heroRolloverText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#EAF3FF',
   },
   heroMetaRow: {
     flexDirection: 'row',

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { onSnapshot, query, orderBy, limit, type QueryDocumentSnapshot, getDocs } from 'firebase/firestore';
 import { userCollection } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
-import type { Transaction, Category, RecurringExpense, Goal } from '@/types';
+import type { Transaction, Category, RecurringExpense, Goal, Debt } from '@/types';
 
 function snapToDoc<T>(doc: QueryDocumentSnapshot): T {
   return { id: doc.id, ...(doc.data() as Omit<T, 'id'>) } as unknown as T;
@@ -13,12 +13,14 @@ type WorkspaceContextValue = {
   transactions: Transaction[];
   recurring: RecurringExpense[];
   goals: Goal[];
+  debts: Debt[];
   loading: boolean;
   refresh: () => Promise<void>;
   refreshTransactions: () => Promise<void>;
   refreshCategories: () => Promise<void>;
   refreshRecurring: () => Promise<void>;
   refreshGoals: () => Promise<void>;
+  refreshDebts: () => Promise<void>;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
@@ -29,6 +31,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [rawTransactions, setRawTransactions] = useState<Transaction[]>([]);
   const [rawRecurring, setRawRecurring] = useState<RecurringExpense[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [debts, setDebts] = useState<Debt[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Real-time Firestore subscriptions for instantaneous cross-screen sync
@@ -38,6 +41,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setRawTransactions([]);
       setRawRecurring([]);
       setGoals([]);
+      setDebts([]);
       setLoading(false);
       return;
     }
@@ -48,7 +52,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     let loadedCount = 0;
     const checkLoaded = () => {
       loadedCount++;
-      if (loadedCount >= 4) {
+      if (loadedCount >= 5) {
         setLoading(false);
       }
     };
@@ -81,7 +85,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
     );
 
-    // 3. Recurring expenses listener
+    // 3. Recurring expenses / Loans listener
     const unsubRec = onSnapshot(
       query(userCollection(uid, 'recurring'), orderBy('next_due_date')),
       (snap) => {
@@ -109,11 +113,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
     );
 
+    // 5. Debts & Dues listener (Friends & Family)
+    const unsubDebts = onSnapshot(
+      query(userCollection(uid, 'debts'), orderBy('created_at', 'desc')),
+      (snap) => {
+        const dList = snap.docs.map((d) => snapToDoc<Debt>(d));
+        setDebts(dList);
+        checkLoaded();
+      },
+      (err) => {
+        console.error('WorkspaceProvider debts listener error:', err);
+        checkLoaded();
+      }
+    );
+
     return () => {
       unsubCats();
       unsubTxns();
       unsubRec();
       unsubGoals();
+      unsubDebts();
     };
   }, [user]);
 
@@ -147,16 +166,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!user) return;
     const uid = user.uid;
-    const [catsSnap, txnsSnap, recSnap, goalsSnap] = await Promise.all([
+    const [catsSnap, txnsSnap, recSnap, goalsSnap, debtsSnap] = await Promise.all([
       getDocs(query(userCollection(uid, 'categories'), orderBy('sort_order'))),
       getDocs(query(userCollection(uid, 'transactions'), orderBy('date', 'desc'), limit(500))),
       getDocs(query(userCollection(uid, 'recurring'), orderBy('next_due_date'))),
       getDocs(query(userCollection(uid, 'goals'), orderBy('created_at'))),
+      getDocs(query(userCollection(uid, 'debts'), orderBy('created_at', 'desc'))),
     ]);
     setRawCategories(catsSnap.docs.map((d) => snapToDoc<Category>(d)));
     setRawTransactions(txnsSnap.docs.map((d) => snapToDoc<Transaction>(d)));
     setRawRecurring(recSnap.docs.map((d) => snapToDoc<RecurringExpense>(d)));
     setGoals(goalsSnap.docs.map((d) => snapToDoc<Goal>(d)));
+    setDebts(debtsSnap.docs.map((d) => snapToDoc<Debt>(d)));
   }, [user]);
 
   const refreshTransactions = useCallback(async () => {
@@ -183,20 +204,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setGoals(snap.docs.map((d) => snapToDoc<Goal>(d)));
   }, [user]);
 
+  const refreshDebts = useCallback(async () => {
+    if (!user) return;
+    const snap = await getDocs(query(userCollection(user.uid, 'debts'), orderBy('created_at', 'desc')));
+    setDebts(snap.docs.map((d) => snapToDoc<Debt>(d)));
+  }, [user]);
+
   const value = useMemo(
     () => ({
       categories: rawCategories,
       transactions,
       recurring,
       goals,
+      debts,
       loading,
       refresh,
       refreshTransactions,
       refreshCategories,
       refreshRecurring,
       refreshGoals,
+      refreshDebts,
     }),
-    [rawCategories, transactions, recurring, goals, loading, refresh, refreshTransactions, refreshCategories, refreshRecurring, refreshGoals]
+    [rawCategories, transactions, recurring, goals, debts, loading, refresh, refreshTransactions, refreshCategories, refreshRecurring, refreshGoals, refreshDebts]
   );
 
   return React.createElement(WorkspaceContext.Provider, { value }, children);
@@ -209,4 +238,3 @@ export function useWorkspaceData() {
   }
   return ctx;
 }
-

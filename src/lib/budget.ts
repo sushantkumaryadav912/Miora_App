@@ -7,6 +7,53 @@ export function isCurrentMonth(dateStr: string): boolean {
   return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
 }
 
+/**
+ * Calculates unspent budget surplus carried forward from the previous month.
+ * When rollover is enabled, unspent money from last month increases available safe-to-spend.
+ */
+export function calculateRolloverSurplus(
+  profile: Profile,
+  recurring: RecurringExpense[],
+  transactions: Transaction[]
+): number {
+  if (!profile.rollover_enabled) return 0;
+
+  const now = new Date();
+  const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastMonthYear = lastMonthDate.getFullYear();
+  const lastMonth = lastMonthDate.getMonth();
+
+  const monthlyTotal = profile.monthly_amount || 0;
+  const protectedMoney = (profile.savings_amount || 0) + (profile.emergency_monthly || 0);
+
+  // Committed bills for last month
+  const committedMoney = recurring
+    .filter((r) => !r.is_paused)
+    .reduce((sum, r) => {
+      let monthlyEquivalent = r.amount || 0;
+      if (r.frequency === 'weekly') {
+        monthlyEquivalent = (r.amount || 0) * 4.33;
+      } else if (r.frequency === '28_days') {
+        monthlyEquivalent = ((r.amount || 0) / 28) * 30.41;
+      } else if (r.frequency === 'yearly') {
+        monthlyEquivalent = (r.amount || 0) / 12;
+      }
+      return sum + monthlyEquivalent;
+    }, 0);
+
+  // Total expenses in the previous month
+  const lastMonthExpenses = transactions
+    .filter((t) => {
+      if (t.type !== 'expense') return false;
+      const d = new Date(t.date);
+      return d.getFullYear() === lastMonthYear && d.getMonth() === lastMonth;
+    })
+    .reduce((sum, t) => sum + (t.amount || 0), 0);
+
+  const baseUnspent = monthlyTotal - protectedMoney - committedMoney - lastMonthExpenses;
+  return Math.max(0, baseUnspent);
+}
+
 export function calculateBudgetSummary(
   profile: Profile,
   recurring: RecurringExpense[],
@@ -39,7 +86,9 @@ export function calculateBudgetSummary(
     .filter((t) => t.type === 'expense' && isCurrentMonth(t.date))
     .reduce((sum, t) => sum + (t.amount || 0), 0);
 
-  const safeToSpend = monthlyTotal - protectedMoney - committedMoney - spent;
+  const rolloverAmount = calculateRolloverSurplus(profile, recurring, transactions);
+
+  const safeToSpend = monthlyTotal + rolloverAmount - protectedMoney - committedMoney - spent;
   const daysRemaining = getDaysRemainingInMonth();
   const dailySafeSpending = daysRemaining > 0 ? safeToSpend / daysRemaining : 0;
 
@@ -51,6 +100,7 @@ export function calculateBudgetSummary(
     safeToSpend: Math.max(0, safeToSpend),
     dailySafeSpending: dailySafeSpending > 0 ? dailySafeSpending : 0,
     daysRemaining,
+    rolloverAmount,
   };
 }
 
@@ -76,6 +126,10 @@ export function getSpendingInsights(
   summary: BudgetSummary
 ): string[] {
   const insights: string[] = [];
+
+  if (summary.rolloverAmount && summary.rolloverAmount > 0) {
+    insights.push(`Carried forward ${summary.rolloverAmount.toLocaleString()} unspent surplus from last month.`);
+  }
 
   if (summary.safeToSpend > 0) {
     insights.push(`You have ${summary.safeToSpend.toLocaleString()} of safe-to-spend money remaining.`);

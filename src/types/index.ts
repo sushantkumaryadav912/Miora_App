@@ -21,6 +21,7 @@ export type Profile = {
   emergency_target: number;
   emergency_current: number;
   emergency_monthly: number;
+  rollover_enabled?: boolean;
   onboarding_completed: boolean;
   created_at: string;
   updated_at: string;
@@ -72,9 +73,31 @@ export type RecurringExpense = {
   end_date?: string | null;
   next_due_date: string;
   is_paused: boolean;
+  is_loan?: boolean;
+  lender_name?: string | null;
+  total_principal?: number | null;
+  total_installments?: number | null;
+  paid_installments?: number | null;
   created_at: string;
   updated_at: string;
   category?: Category | null;
+};
+
+export type DebtType = 'lent' | 'borrowed';
+export type DebtStatus = 'pending' | 'settled' | 'partial';
+
+export type Debt = {
+  id: string;
+  user_id: string;
+  person_name: string;
+  amount: number;
+  remaining_amount: number;
+  type: DebtType;
+  status: DebtStatus;
+  due_date?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 export type Goal = {
@@ -97,6 +120,9 @@ export type BudgetSummary = {
   safeToSpend: number;
   dailySafeSpending: number;
   daysRemaining: number;
+  rolloverAmount?: number;
+  netDebtsReceivable?: number;
+  netDebtsPayable?: number;
 };
 
 export type CategorySpending = {
