@@ -1,0 +1,136 @@
+rules_version = '2';
+
+/**
+ * Miora Firestore Security Rules
+ *
+ * Implements server-side authorization:
+ * 1. Deny all reads and writes by default.
+ * 2. Strict ownership-based access control for `users/{uid}` and all child subcollections:
+ *    `categories`, `transactions`, `recurring`, `goals`, `support_tickets`, etc.
+ * 3. Forward-compatible workspace authorization logic inspired by:
+ *    `supabase/migrations/20260919175959_miora_schema.sql`
+ *    allowing transition from single-owner personal models to multi-user shared workspaces.
+ * 3. Forward-compatible workspace authorization logic allowing transition from
+ *    single-owner personal models to multi-user shared workspaces.
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Authentication & Ownership Helper Functions
+    // =========================================================================
+
+    /**
+     * Verifies that the incoming request is authenticated.
+     */
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    /**
+     * Verifies that the authenticated user's UID matches the target uid.
+     * Enforces strict single-owner access for personal user profiles and subcollections.
+     */
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // =========================================================================
+    // Workspace Membership Helper Functions (Extensibility Model)
+    // Referenced from: supabase/migrations/20260919175959_miora_schema.sql
+    // =========================================================================
+
+    /**
+     * Checks if the authenticated user is a recognized member of the workspace.
+     * Supports:
+     *  1. Direct personal workspace ownership (workspaceId matches user uid).
+     *  2. Shared workspace membership document lookup in `workspaces/{workspaceId}/members/{uid}`.
+     */
+    function isWorkspaceMember(workspaceId) {
+      return isAuthenticated() && (
+        request.auth.uid == workspaceId ||
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+      );
+    }
+
+    /**
+     * Checks if the authenticated user is the designated owner of the workspace.
+     * Supports:
+     *  1. Personal workspace where workspaceId matches user uid.
+     *  2. Existing document resource ownerId match.
+     *  3. New document request resource ownerId match.
+     */
+    function isWorkspaceOwner(workspaceId) {
+      return isAuthenticated() && (
+        request.auth.uid == workspaceId ||
+        (resource != null && resource.data.ownerId == request.auth.uid) ||
+        (request.resource != null && request.resource.data.ownerId == request.auth.uid)
+      );
+    }
+
+    // =========================================================================
+    // Default Rule: Deny all reads and writes
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // User Scope (V1 Personal Workspace & User Resources)
+    // =========================================================================
+    // Path: /users/{uid}
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // Core user financial subcollections
+      match /categories/{categoryId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /transactions/{transactionId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /recurring/{recurringId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /goals/{goalId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /support_tickets/{ticketId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Catch-all rule for any future nested subcollections under users/{uid}
+      match /{subcollection}/{document=**} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // =========================================================================
+    // Workspaces Scope (V2 Multi-User Shared Workspace Extension)
+    // Aligns with the workspace & workspace_members design in the reference schema
+    // =========================================================================
+    match /workspaces/{workspaceId} {
+      allow create: if isAuthenticated() && (
+        request.auth.uid == workspaceId ||
+        (request.resource.data.ownerId == request.auth.uid)
+      );
+      allow read, update, delete: if isWorkspaceOwner(workspaceId) || isWorkspaceMember(workspaceId);
+
+      // Workspace membership subcollection
+      match /members/{memberId} {
+        allow read: if isWorkspaceMember(workspaceId);
+        allow write: if isWorkspaceOwner(workspaceId) || (isAuthenticated() && request.auth.uid == memberId);
+      }
+
+      // Workspace-scoped resources (categories, transactions, budgets, recurring, goals)
+      match /{subcollection}/{document=**} {
+        allow read, write: if isWorkspaceMember(workspaceId);
+      }
+    }
+  }
+}
+

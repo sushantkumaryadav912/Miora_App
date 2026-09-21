@@ -308,6 +308,10 @@ Use Firebase:
 
 Do not introduce a traditional Node.js/Express backend unless genuinely required.
 
+> [!NOTE]
+> **Active Backend Architecture**: Firebase/Firestore is the active backend for Miora. The Supabase schema in `supabase/migrations/` is not wired into the app and is retained strictly as an inactive reference for data modeling and security rules logic.
+> **Active Backend Architecture**: Miora has completely switched to Firebase (Cloud Firestore, Firebase Authentication, Firebase Storage) as its sole cloud backend. No external or legacy database dependencies are wired into the app.
+
 ## Authentication
 
 Firebase Authentication with:
@@ -1617,7 +1621,25 @@ Transaction {
 
 Security is critical because this is financial information.
 
-Implement strict Firestore Security Rules.
+### Server-Side Authorization Layer
+
+The Firebase security rules (`firestore.rules` and `storage.rules`) defined in `firebase.json` constitute the **authoritative server-side authorization layer**. UI and client validations exist solely for user experience; the database and storage engines enforce access control on every operation.
+
+> [!IMPORTANT]
+> The security rules are the authoritative server-side authorization layer and **must be deployed to each Firebase environment** (development, staging, production) via `firebase deploy --only firestore:rules,storage`.
+
+- **Firestore Rules (`firestore.rules`)**:
+  - Denies all reads and writes by default.
+  - Grants access to `users/{uid}` and all child subcollections (`categories`, `transactions`, `recurring`, `goals`, etc.) only when `request.auth != null && request.auth.uid == uid`.
+  - Implements extensible workspace membership functions inspired by `supabase/migrations/20260919175959_miora_schema.sql` to support future shared workspaces.
+  - Implements extensible workspace membership functions to support future shared workspaces.
+- **Storage Rules (`storage.rules`)**:
+  - Denies all reads and writes by default.
+  - Enforces path-scoping to `users/{uid}/**`, ensuring users can only read and write their own assets.
+
+> [!NOTE]
+> See [SECURITY.md](../SECURITY.md) for full deployment commands and architectural specifications. Note that Firebase/Firestore is the active backend; the Supabase schema in `supabase/migrations/` is not wired into the app and is retained strictly as an inactive architectural reference.
+> See [SECURITY.md](../SECURITY.md) for full deployment commands and architectural specifications. Miora has completely transitioned to Firebase as its cloud backend.
 
 A user must only be able to access:
 
