@@ -22,6 +22,10 @@ export type Profile = {
   emergency_current: number;
   emergency_monthly: number;
   rollover_enabled?: boolean;
+  /** Amount the user manually seeded as their starting rollover surplus (set once on first enable) */
+  initial_rollover_amount?: number;
+  /** True after the user has confirmed their initial rollover seed — subsequent months are auto-calculated */
+  rollover_seed_set?: boolean;
   onboarding_completed: boolean;
   created_at: string;
   updated_at: string;

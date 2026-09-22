@@ -9,7 +9,13 @@ export function isCurrentMonth(dateStr: string): boolean {
 
 /**
  * Calculates unspent budget surplus carried forward from the previous month.
- * When rollover is enabled, unspent money from last month increases available safe-to-spend.
+ *
+ * Logic:
+ *  - If rollover is disabled → 0
+ *  - If rollover seed has NOT been set yet → 0 (user hasn't confirmed their opening balance)
+ *  - For the FIRST month after enabling rollover (no previous-month transactions) →
+ *      use `initial_rollover_amount` supplied by the user
+ *  - For SUBSEQUENT months → auto-calculate from actual previous-month spend
  */
 export function calculateRolloverSurplus(
   profile: Profile,
@@ -17,16 +23,30 @@ export function calculateRolloverSurplus(
   transactions: Transaction[]
 ): number {
   if (!profile.rollover_enabled) return 0;
+  // Seed hasn't been confirmed yet — don't apply anything
+  if (!profile.rollover_seed_set) return 0;
 
   const now = new Date();
   const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthYear = lastMonthDate.getFullYear();
   const lastMonth = lastMonthDate.getMonth();
 
+  // Check if any expense transactions exist in the previous calendar month
+  const hadLastMonthActivity = transactions.some((t) => {
+    if (t.type !== 'expense') return false;
+    const d = new Date(t.date);
+    return d.getFullYear() === lastMonthYear && d.getMonth() === lastMonth;
+  });
+
+  // No previous-month data → use the seed the user entered manually
+  if (!hadLastMonthActivity) {
+    return Math.max(0, profile.initial_rollover_amount ?? 0);
+  }
+
+  // Auto-calculate from real previous-month data
   const monthlyTotal = profile.monthly_amount || 0;
   const protectedMoney = (profile.savings_amount || 0) + (profile.emergency_monthly || 0);
 
-  // Committed bills for last month
   const committedMoney = recurring
     .filter((r) => !r.is_paused)
     .reduce((sum, r) => {
@@ -41,7 +61,6 @@ export function calculateRolloverSurplus(
       return sum + monthlyEquivalent;
     }, 0);
 
-  // Total expenses in the previous month
   const lastMonthExpenses = transactions
     .filter((t) => {
       if (t.type !== 'expense') return false;

@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { View, Text, ScrollView, Pressable, Switch, StyleSheet } from 'react-native';
-import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, PieChart, Users } from 'lucide-react-native';
-import { addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import { useState, useEffect, useCallback } from 'react';
+import { View, Text, ScrollView, Pressable, Switch, StyleSheet, BackHandler } from 'react-native';
+import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, PieChart, Users, FileText, Lock, Trash2, AlertTriangle } from 'lucide-react-native';
+import { addDoc, updateDoc, deleteDoc, getDocs, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { db, userCollection } from '@/lib/firebase';
@@ -52,7 +52,13 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   const [monthlyAmount, setMonthlyAmount] = useState(String(profile?.monthly_amount ?? ''));
   const [savingsAmount, setSavingsAmount] = useState(String(profile?.savings_amount ?? ''));
   const [rolloverEnabled, setRolloverEnabled] = useState(profile?.rollover_enabled ?? false);
+  const [initialRolloverAmount, setInitialRolloverAmount] = useState(
+    String(profile?.initial_rollover_amount ?? '')
+  );
   const [savingMoney, setSavingMoney] = useState(false);
+
+  // True when user has toggled rollover ON but never set a seed yet
+  const needsRolloverSeed = rolloverEnabled && !profile?.rollover_seed_set;
 
   // Category management states
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
@@ -75,6 +81,43 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   const [sendingSupport, setSendingSupport] = useState(false);
   const [supportSent, setSupportSent] = useState(false);
 
+  // Legal & account states
+  const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  // ─────────────────────────────────────────────────────────────
+  // Android hardware back button — navigate through sub-screens
+  // ─────────────────────────────────────────────────────────────
+  const handleProfileBack = useCallback(() => {
+    if (showPrivacyPolicy) { setShowPrivacyPolicy(false); return true; }
+    if (showTerms) { setShowTerms(false); return true; }
+    if (showAnalysis) { setShowAnalysis(false); return true; }
+    if (showDebts) { setShowDebts(false); return true; }
+    // Close any open modals before exiting profile
+    if (editingProfileCard) { setEditingProfileCard(false); return true; }
+    if (editingMoney) { setEditingMoney(false); return true; }
+    if (showCategoriesModal) { setShowCategoriesModal(false); return true; }
+    if (showNotifications) { setShowNotifications(false); return true; }
+    if (showHelp) { setShowHelp(false); return true; }
+    if (showDeleteAccount) { setShowDeleteAccount(false); return true; }
+    // Back to dashboard
+    if (onBack) { onBack(); return true; }
+    return false;
+  }, [
+    showPrivacyPolicy, showTerms, showAnalysis, showDebts,
+    editingProfileCard, editingMoney, showCategoriesModal,
+    showNotifications, showHelp, showDeleteAccount, onBack,
+  ]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', handleProfileBack);
+    return () => sub.remove();
+  }, [handleProfileBack]);
+
   async function handleSaveProfile() {
     if (!displayName.trim()) return;
     setSavingProfile(true);
@@ -93,11 +136,24 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   async function handleSaveMoney() {
     setSavingMoney(true);
     try {
-      await updateProfile({
+      const seedAmt = parseFloat(initialRolloverAmount) || 0;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const updates: Record<string, any> = {
         monthly_amount: parseFloat(monthlyAmount) || 0,
         savings_amount: parseFloat(savingsAmount) || 0,
         rollover_enabled: rolloverEnabled,
-      });
+      };
+      // First time enabling rollover — persist the user-provided seed amount
+      if (rolloverEnabled && !profile?.rollover_seed_set) {
+        updates.initial_rollover_amount = seedAmt;
+        updates.rollover_seed_set = true;
+      }
+      // If user disables rollover, clear seed so it re-prompts on next enable
+      if (!rolloverEnabled && profile?.rollover_seed_set) {
+        updates.rollover_seed_set = false;
+        updates.initial_rollover_amount = 0;
+      }
+      await updateProfile(updates);
       setEditingMoney(false);
     } catch (err) {
       console.error('Failed to update money model:', err);
@@ -129,6 +185,46 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
       console.error('Failed to submit support ticket:', err);
       setSendingSupport(false);
     }
+  }
+
+  async function handleDeleteAccount() {
+    if (!user || deleteConfirmText !== 'DELETE') return;
+    setDeletingAccount(true);
+    setDeleteError('');
+    try {
+      // 1. Wipe all Firestore subcollections
+      const subcollections = ['transactions', 'categories', 'recurring', 'goals', 'debts', 'support_tickets'];
+      for (const sub of subcollections) {
+        const snap = await getDocs(userCollection(user.uid, sub));
+        for (const d of snap.docs) {
+          await deleteDoc(doc(db, 'users', user.uid, sub, d.id));
+        }
+      }
+      // 2. Delete the top-level user document
+      await deleteDoc(doc(db, 'users', user.uid));
+      // 3. Permanently delete Firebase Auth account — removes sign-in access completely
+      await user.delete();
+      // Auth state listener will detect the deleted account and redirect to the login screen
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/requires-recent-login') {
+        setDeleteError(
+          'For security, please sign out and sign back in, then try deleting your account again.'
+        );
+      } else {
+        console.error('Account deletion failed:', err);
+        setDeleteError('Deletion failed. Please try again or contact support.');
+      }
+      setDeletingAccount(false);
+    }
+  }
+
+  if (showPrivacyPolicy) {
+    return <PrivacyPolicyScreen onBack={() => setShowPrivacyPolicy(false)} />;
+  }
+
+  if (showTerms) {
+    return <TermsScreen onBack={() => setShowTerms(false)} />;
   }
 
   if (showAnalysis) {
@@ -212,7 +308,18 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           <Card padding="none">
             <Row icon={<Wallet size={18} color="#007AFF" />} label="Monthly income" value={formatMoney(profile.monthly_amount, profile.currency)} />
             <Row icon={<Shield size={18} color="#34C759" />} label="Monthly savings" value={formatMoney(profile.savings_amount, profile.currency)} />
-            <Row icon={<Shield size={18} color="#5856D6" />} label="Surplus rollover" value={profile.rollover_enabled ? 'Enabled' : 'Disabled'} />
+            <Row
+              icon={<Shield size={18} color="#5856D6" />}
+              label="Surplus rollover"
+              value={
+                !profile.rollover_enabled
+                  ? 'Disabled'
+                  : !profile.rollover_seed_set
+                    ? 'Tap to set up'
+                    : `Active · ${formatMoney(profile.initial_rollover_amount ?? 0, profile.currency)} seed`
+              }
+              onPress={() => setEditingMoney(true)}
+            />
             <Row icon={<Shield size={18} color="#FF9500" />} label="Emergency target" value={formatMoney(profile.emergency_target, profile.currency)} />
             <Row icon={<Shield size={18} color="#5856D6" />} label="Emergency monthly" value={formatMoney(profile.emergency_monthly, profile.currency)} />
             <View style={styles.editBtnBox}>
@@ -255,6 +362,44 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           </Card>
         </View>
 
+        {/* Legal */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Legal</Text>
+          <Card padding="none">
+            <Row
+              icon={<Lock size={18} color="#5856D6" />}
+              label="Privacy Policy"
+              value="How we use your data"
+              onPress={() => setShowPrivacyPolicy(true)}
+            />
+            <Row
+              icon={<FileText size={18} color="#5856D6" />}
+              label="Terms & Conditions"
+              value="Usage agreement"
+              onPress={() => setShowTerms(true)}
+            />
+          </Card>
+        </View>
+
+        {/* Danger Zone */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: '#FF3B30' }]}>Danger Zone</Text>
+          <Card padding="none">
+            <Pressable
+              onPress={() => setShowDeleteAccount(true)}
+              style={({ pressed }) => [styles.dangerRow, pressed && { opacity: 0.7 }]}
+            >
+              <View style={[styles.rowIconCircle, { backgroundColor: '#FFF0EF' }]}>
+                <Trash2 size={18} color="#FF3B30" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.dangerRowLabel}>Delete Account</Text>
+                <Text style={styles.dangerRowSub}>Permanently delete all your data</Text>
+              </View>
+            </Pressable>
+          </Card>
+        </View>
+
         {/* Sign out */}
         <Button variant="danger" fullWidth size="lg" onPress={signOut}>
           Sign out
@@ -263,6 +408,46 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         <Text style={styles.versionText}>
           Miora Mobile v1.0 • Secure & Private
         </Text>
+
+        {/* Delete Account Confirmation Modal */}
+        {showDeleteAccount ? (
+          <Modal open onClose={() => { setShowDeleteAccount(false); setDeleteConfirmText(''); setDeleteError(''); }} title="Delete Account">
+            <View style={styles.modalForm}>
+              <View style={styles.deleteWarningBox}>
+                <AlertTriangle size={28} color="#FF3B30" />
+                <Text style={styles.deleteWarningTitle}>This action is irreversible</Text>
+                <Text style={styles.deleteWarningDesc}>
+                  All your transactions, budget categories, recurring commitments, savings goals, and debt records will be permanently deleted and cannot be recovered.
+                </Text>
+              </View>
+
+              <Text style={styles.deleteConfirmLabel}>
+                Type <Text style={{ fontWeight: '800', color: '#FF3B30' }}>DELETE</Text> to confirm
+              </Text>
+              <Input
+                label=""
+                placeholder="Type DELETE here"
+                value={deleteConfirmText}
+                onChangeText={setDeleteConfirmText}
+                autoCapitalize="characters"
+              />
+
+              {deleteError ? (
+                <Text style={styles.deleteErrorText}>{deleteError}</Text>
+              ) : null}
+
+              <Button
+                fullWidth
+                variant="danger"
+                onPress={handleDeleteAccount}
+                loading={deletingAccount}
+                disabled={deletingAccount || deleteConfirmText !== 'DELETE'}
+              >
+                Permanently Delete My Account
+              </Button>
+            </View>
+          </Modal>
+        ) : null}
 
         {/* Modal 1: Customize Profile (Name & Picture Color) */}
         {editingProfileCard ? (
@@ -328,15 +513,51 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                   <View style={{ flex: 1, paddingRight: 8 }}>
                     <Text style={styles.rolloverTitle}>Carry-Forward Surplus (Rollover)</Text>
                     <Text style={styles.rolloverDesc}>
-                      Automatically rolls unspent budget from previous months into the new month's safe-to-spend pool.
+                      {profile.rollover_seed_set
+                        ? 'Automatically calculates unspent surplus from the previous month and adds it to your Safe-to-Spend.'
+                        : 'Rolls unspent budget surplus into the next month. You\'ll enter your current surplus once to get started.'}
                     </Text>
                   </View>
                   <Switch
                     value={rolloverEnabled}
-                    onValueChange={setRolloverEnabled}
+                    onValueChange={(v) => {
+                      setRolloverEnabled(v);
+                      if (!v) setInitialRolloverAmount('');
+                    }}
                     trackColor={{ false: '#E5E5EA', true: '#34C759' }}
                   />
                 </View>
+
+                {/* First-time seed input: shown when rollover is ON but seed not yet confirmed */}
+                {needsRolloverSeed ? (
+                  <View style={styles.rolloverSeedBox}>
+                    <Text style={styles.rolloverSeedTitle}>
+                      💰 What's your current unspent surplus?
+                    </Text>
+                    <Text style={styles.rolloverSeedDesc}>
+                      Enter the amount you have left over from last month (or your best estimate). This is only asked once — from next month onwards, Miora calculates it automatically from your transactions.
+                    </Text>
+                    <Input
+                      label={`Opening surplus (${profile.currency})`}
+                      keyboardType="numeric"
+                      value={initialRolloverAmount}
+                      onChangeText={setInitialRolloverAmount}
+                      placeholder="e.g. 2500"
+                    />
+                  </View>
+                ) : null}
+
+                {/* Already seeded — show current status */}
+                {rolloverEnabled && profile.rollover_seed_set ? (
+                  <View style={styles.rolloverStatusRow}>
+                    <Check size={14} color="#34C759" strokeWidth={3} />
+                    <Text style={styles.rolloverStatusText}>
+                      Seed set · {profile.initial_rollover_amount
+                        ? `Opening surplus: ${profile.initial_rollover_amount.toLocaleString()} ${profile.currency}`
+                        : 'Auto-calculating from transactions'}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               <Button fullWidth onPress={handleSaveMoney} loading={savingMoney} disabled={savingMoney}>
@@ -663,6 +884,254 @@ function ProfileCategoryEditor({ category, uid, onClose, onSaved }: {
   );
 }
 
+// ──────────────────────────────────────────
+// Privacy Policy Screen
+// ──────────────────────────────────────────
+function PrivacyPolicyScreen({ onBack }: { onBack: () => void }) {
+  return (
+    <View style={legalStyles.container}>
+      <View style={legalStyles.header}>
+        <Pressable onPress={onBack} style={legalStyles.backBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <ChevronLeft size={22} color="#007AFF" strokeWidth={2.4} />
+          <Text style={legalStyles.backText}>Profile</Text>
+        </Pressable>
+        <Text style={legalStyles.title}>Privacy Policy</Text>
+        <View style={{ width: 60 }} />
+      </View>
+      <ScrollView style={legalStyles.scroll} contentContainerStyle={legalStyles.scrollContent} showsVerticalScrollIndicator={false}>
+        <Text style={legalStyles.updated}>Last updated: September 2026</Text>
+
+        <LegalSection title="1. Introduction">
+          Miora ("we", "our", or "us") is committed to protecting your personal financial information. This Privacy Policy explains how we collect, use, and safeguard your data when you use the Miora application.
+        </LegalSection>
+
+        <LegalSection title="2. Data We Collect">
+          We collect only the information you explicitly provide:{'\n\n'}
+          • <Text style={legalStyles.bold}>Account Information</Text>: Name, email address, and optional profile photo color.{'\n'}
+          • <Text style={legalStyles.bold}>Financial Data</Text>: Transaction amounts, categories, merchants, payment methods, and dates you log manually.{'\n'}
+          • <Text style={legalStyles.bold}>Budget Configuration</Text>: Monthly income, savings targets, recurring expenses, savings goals, and debt records.{'\n'}
+          • <Text style={legalStyles.bold}>Device Identifiers</Text>: Firebase Authentication UID used exclusively to isolate your data.
+        </LegalSection>
+
+        <LegalSection title="3. How We Use Your Data">
+          Your data is used exclusively to:{'\n\n'}
+          • Compute your real-time Safe-to-Spend budget.{'\n'}
+          • Provide spending insights, analytics, and trend charts.{'\n'}
+          • Store and sync your financial records securely across devices.{'\n'}
+          • Deliver optional in-app notifications about your budget.{'\n\n'}
+          We do <Text style={legalStyles.bold}>not</Text> sell, rent, or share your financial data with any third party.
+        </LegalSection>
+
+        <LegalSection title="4. Data Storage & Security">
+          All your data is stored in Google Firebase Cloud Firestore, protected by server-side Security Rules that restrict access strictly to your authenticated account. Data is encrypted at rest and in transit using industry-standard TLS encryption.{'\n\n'}
+          Access to your financial records is enforced by Firestore rules of the form:{'\n'}
+          <Text style={legalStyles.code}>allow read, write: if request.auth.uid == userId</Text>
+        </LegalSection>
+
+        <LegalSection title="5. Data Retention">
+          Your data is retained as long as your account remains active. Upon account deletion, all your data — including transactions, categories, goals, recurring expenses, and debt records — is permanently and irrecoverably deleted from our systems.
+        </LegalSection>
+
+        <LegalSection title="6. Third-Party Services">
+          Miora uses the following third-party services:{'\n\n'}
+          • <Text style={legalStyles.bold}>Google Firebase</Text>: Authentication, database, and hosting. Governed by Google's Privacy Policy (policies.google.com).{'\n'}
+          • <Text style={legalStyles.bold}>Expo</Text>: Native mobile app runtime. No financial data is shared with Expo services.
+        </LegalSection>
+
+        <LegalSection title="7. Children's Privacy">
+          Miora is not directed at children under the age of 13. We do not knowingly collect personal information from minors.
+        </LegalSection>
+
+        <LegalSection title="8. Your Rights">
+          You have the right to:{'\n\n'}
+          • <Text style={legalStyles.bold}>Access</Text> all financial data stored under your account via the app.{'\n'}
+          • <Text style={legalStyles.bold}>Correct</Text> any inaccurate data by editing transactions, categories, or profile settings.{'\n'}
+          • <Text style={legalStyles.bold}>Delete</Text> your entire account and all associated data permanently via Profile → Danger Zone → Delete Account.{'\n'}
+          • <Text style={legalStyles.bold}>Contact us</Text> with data-related queries through the Help & Support section.
+        </LegalSection>
+
+        <LegalSection title="9. Changes to This Policy">
+          We may update this Privacy Policy periodically. Significant changes will be communicated via an in-app notification. Continued use of Miora after changes constitutes acceptance of the updated policy.
+        </LegalSection>
+
+        <LegalSection title="10. Contact">
+          For any privacy-related inquiries, please contact us through Profile → Help & Support within the app.
+        </LegalSection>
+      </ScrollView>
+    </View>
+  );
+}
+
+// ──────────────────────────────────────────
+// Terms & Conditions Screen
+// ──────────────────────────────────────────
+function TermsScreen({ onBack }: { onBack: () => void }) {
+  return (
+    <View style={legalStyles.container}>
+      <View style={legalStyles.header}>
+        <Pressable onPress={onBack} style={legalStyles.backBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <ChevronLeft size={22} color="#007AFF" strokeWidth={2.4} />
+          <Text style={legalStyles.backText}>Profile</Text>
+        </Pressable>
+        <Text style={legalStyles.title}>Terms & Conditions</Text>
+        <View style={{ width: 60 }} />
+      </View>
+      <ScrollView style={legalStyles.scroll} contentContainerStyle={legalStyles.scrollContent} showsVerticalScrollIndicator={false}>
+        <Text style={legalStyles.updated}>Last updated: September 2026</Text>
+
+        <LegalSection title="1. Acceptance of Terms">
+          By downloading, installing, or using Miora ("the App"), you agree to be bound by these Terms and Conditions. If you do not agree to these terms, please do not use the App.
+        </LegalSection>
+
+        <LegalSection title="2. Description of Service">
+          Miora is a personal money management application designed to help you track expenses, manage budgets, and monitor savings goals. Miora is a <Text style={legalStyles.bold}>personal finance tracking tool only</Text> and does not constitute financial, investment, tax, or legal advice.
+        </LegalSection>
+
+        <LegalSection title="3. User Accounts">
+          • You must provide accurate, complete information when creating your account.{'\n'}
+          • You are responsible for maintaining the security of your account credentials.{'\n'}
+          • You are responsible for all activity that occurs under your account.{'\n'}
+          • You must notify us immediately of any unauthorized access to your account.{'\n'}
+          • Accounts are for individual use only and may not be shared.
+        </LegalSection>
+
+        <LegalSection title="4. Acceptable Use">
+          You agree to use Miora only for lawful purposes. You must not:{'\n\n'}
+          • Attempt to gain unauthorized access to any part of the service.{'\n'}
+          • Reverse-engineer, decompile, or attempt to extract source code.{'\n'}
+          • Use the app to store fraudulent or illegal financial records.{'\n'}
+          • Interfere with the security or integrity of the platform.{'\n'}
+          • Use automated scripts or bots to access the service.
+        </LegalSection>
+
+        <LegalSection title="5. Financial Disclaimer">
+          Miora provides budgeting tools based on the data you input. We make no representations or warranties regarding the accuracy of budget calculations or financial projections.{'\n\n'}
+          <Text style={legalStyles.bold}>Miora is not a bank, financial institution, or regulated financial services provider.</Text> Nothing in the App should be construed as financial, tax, or investment advice. Always consult a qualified professional for financial decisions.
+        </LegalSection>
+
+        <LegalSection title="6. Intellectual Property">
+          All content, design, code, and trademarks in Miora are the exclusive property of Tivro Inc. You are granted a limited, non-exclusive, non-transferable license to use the App for personal, non-commercial purposes.
+        </LegalSection>
+
+        <LegalSection title="7. Data & Privacy">
+          Your use of Miora is also governed by our Privacy Policy, which is incorporated into these Terms by reference. By using Miora, you consent to the data practices described in our Privacy Policy.
+        </LegalSection>
+
+        <LegalSection title="8. Service Availability">
+          We strive to maintain high availability but do not guarantee that Miora will be available at all times. We reserve the right to modify, suspend, or discontinue any part of the service at any time without notice.
+        </LegalSection>
+
+        <LegalSection title="9. Limitation of Liability">
+          To the maximum extent permitted by law, Tivro Inc. shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of Miora, including but not limited to loss of data, loss of revenue, or financial decisions made based on App data.
+        </LegalSection>
+
+        <LegalSection title="10. Account Termination">
+          We reserve the right to suspend or terminate your account if you violate these Terms. You may terminate your account at any time via Profile → Danger Zone → Delete Account, which will permanently delete all your data.
+        </LegalSection>
+
+        <LegalSection title="11. Changes to Terms">
+          We may update these Terms from time to time. Continued use of Miora after changes become effective constitutes your acceptance of the revised Terms.
+        </LegalSection>
+
+        <LegalSection title="12. Governing Law">
+          These Terms are governed by applicable law. Any disputes arising out of these Terms shall be resolved in accordance with the laws of the jurisdiction in which Tivro Inc. is registered.
+        </LegalSection>
+
+        <LegalSection title="13. Contact">
+          For any questions regarding these Terms, please contact us through Profile → Help & Support within the app.
+        </LegalSection>
+      </ScrollView>
+    </View>
+  );
+}
+
+function LegalSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={legalStyles.section}>
+      <Text style={legalStyles.sectionTitle}>{title}</Text>
+      <Text style={legalStyles.body}>{children}</Text>
+    </View>
+  );
+}
+
+const legalStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F2F2F7',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    backgroundColor: '#F2F2F7',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E5EA',
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    minWidth: 60,
+  },
+  backText: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '500',
+  },
+  title: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#1C1C1E',
+    flex: 1,
+    textAlign: 'center',
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 48,
+    gap: 4,
+  },
+  updated: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  section: {
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1C1C1E',
+    marginBottom: 6,
+  },
+  body: {
+    fontSize: 14,
+    color: '#3C3C43',
+    lineHeight: 21,
+  },
+  bold: {
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  code: {
+    fontFamily: 'monospace',
+    fontSize: 12,
+    color: '#5856D6',
+    backgroundColor: '#F2F2F7',
+  },
+});
+
+// ──────────────────────────────────────────
+// FaqItem component
+// ──────────────────────────────────────────
 function FaqItem({ question, answer }: { question: string; answer: string }) {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -1291,5 +1760,87 @@ const styles = StyleSheet.create({
     color: '#6E6E73',
     marginTop: 2,
     lineHeight: 16,
+  },
+  dangerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  dangerRowLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#FF3B30',
+  },
+  dangerRowSub: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginTop: 1,
+  },
+  deleteWarningBox: {
+    backgroundColor: '#FFF0EF',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#FF3B3030',
+    marginBottom: 8,
+  },
+  deleteWarningTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FF3B30',
+    textAlign: 'center',
+  },
+  deleteWarningDesc: {
+    fontSize: 13,
+    color: '#6E6E73',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  deleteConfirmLabel: {
+    fontSize: 14,
+    color: '#1C1C1E',
+    marginBottom: 4,
+    fontWeight: '500',
+  },
+  deleteErrorText: {
+    fontSize: 13,
+    color: '#FF3B30',
+    textAlign: 'center',
+    marginTop: -4,
+  },
+  rolloverSeedBox: {
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: '#EAF3FF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#007AFF30',
+    gap: 6,
+  },
+  rolloverSeedTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  rolloverSeedDesc: {
+    fontSize: 12,
+    color: '#3C3C43',
+    lineHeight: 17,
+  },
+  rolloverStatusRow: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rolloverStatusText: {
+    fontSize: 12,
+    color: '#34C759',
+    fontWeight: '600',
+    flex: 1,
   },
 });
