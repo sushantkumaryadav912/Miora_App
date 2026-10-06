@@ -7,6 +7,7 @@ import {
   signOut as firebaseSignOut, 
   updateProfile as updateAuthProfile,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   browserPopupRedirectResolver,
@@ -38,7 +39,7 @@ type AuthContextValue = {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error: string | null }>;
-  signInWithGoogle: () => Promise<{ error: string | null }>;
+  signInWithGoogle: (idToken?: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<void>;
@@ -124,32 +125,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signInWithGoogle() {
+  async function signInWithGoogle(idToken?: string) {
     try {
-      const provider = new GoogleAuthProvider();
-      provider.addScope('profile');
-      provider.addScope('email');
-
       let googleUser: User | null = null;
 
-      if (Platform.OS === 'web') {
-        const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
+      if (idToken) {
+        const credential = GoogleAuthProvider.credential(idToken);
+        const result = await signInWithCredential(auth, credential);
         googleUser = result.user;
       } else {
-        try {
+        const provider = new GoogleAuthProvider();
+        provider.addScope('profile');
+        provider.addScope('email');
+
+        if (Platform.OS === 'web') {
           const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
           googleUser = result.user;
-        } catch (popupErr: any) {
-          if (
-            popupErr.code === 'auth/operation-not-supported-in-this-environment' ||
-            popupErr.code === 'auth/popup-blocked' ||
-            popupErr.code === 'auth/popup-closed-by-user' ||
-            popupErr.code === 'auth/argument-error'
-          ) {
-            await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
-            return { error: null };
+        } else {
+          try {
+            const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
+            googleUser = result.user;
+          } catch (popupErr: any) {
+            if (
+              popupErr.code === 'auth/operation-not-supported-in-this-environment' ||
+              popupErr.code === 'auth/popup-blocked' ||
+              popupErr.code === 'auth/popup-closed-by-user' ||
+              popupErr.code === 'auth/argument-error'
+            ) {
+              await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
+              return { error: null };
+            }
+            throw popupErr;
           }
-          throw popupErr;
         }
       }
 

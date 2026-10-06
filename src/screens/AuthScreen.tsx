@@ -25,6 +25,15 @@ import { useAuth } from '@/context/AuthContext';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
+let GoogleAuthSession: typeof import('expo-auth-session/providers/google') | null = null;
+try {
+  const WebBrowser = require('expo-web-browser');
+  if (WebBrowser && typeof WebBrowser.maybeCompleteAuthSession === 'function') {
+    WebBrowser.maybeCompleteAuthSession();
+  }
+  GoogleAuthSession = require('expo-auth-session/providers/google');
+} catch {}
+
 type AuthScreenProps = {
   onSuccess?: () => void;
 };
@@ -210,6 +219,36 @@ export function AuthScreen({}: AuthScreenProps) {
     }
   }
 
+  const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  const googleAndroidClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID;
+  const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+
+  const [googleRequest, googleResponse, promptAsync] = GoogleAuthSession?.useIdTokenAuthRequest
+    ? GoogleAuthSession.useIdTokenAuthRequest({
+        clientId: googleWebClientId,
+        androidClientId: googleAndroidClientId,
+        iosClientId: googleIosClientId,
+      })
+    : [null, null, null];
+
+  useEffect(() => {
+    if (googleResponse?.type === 'success') {
+      const { id_token } = googleResponse.params;
+      if (id_token) {
+        setGoogleSubmitting(true);
+        signInWithGoogle(id_token).then((result) => {
+          if (result.error) {
+            setError(result.error);
+            setGoogleSubmitting(false);
+          }
+        });
+      }
+    } else if (googleResponse?.type === 'error') {
+      setError((googleResponse.error as any)?.message || 'Google Auth failed');
+      setGoogleSubmitting(false);
+    }
+  }, [googleResponse]);
+
   async function handleGoogleAuth() {
     if (mode === 'signup' && !termsAccepted) {
       setError('Please accept the Terms & Conditions and Privacy Policy to continue');
@@ -217,10 +256,26 @@ export function AuthScreen({}: AuthScreenProps) {
     }
     setError(null);
     setGoogleSubmitting(true);
-    const result = await signInWithGoogle();
-    if (result.error) {
-      setError(result.error);
-      setGoogleSubmitting(false);
+
+    if (googleRequest && promptAsync) {
+      try {
+        const res = await promptAsync();
+        if (res?.type !== 'success') {
+          setGoogleSubmitting(false);
+        }
+      } catch {
+        const result = await signInWithGoogle();
+        if (result.error) {
+          setError(result.error);
+          setGoogleSubmitting(false);
+        }
+      }
+    } else {
+      const result = await signInWithGoogle();
+      if (result.error) {
+        setError(result.error);
+        setGoogleSubmitting(false);
+      }
     }
   }
 
