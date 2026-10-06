@@ -6,13 +6,37 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyDsF-LjOVyViriY4CL1sAAWJFBgAwtc37E",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "miora-67ffd.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "miora-67ffd",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "miora-67ffd.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "709981652871",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyDsF-LjOVyViriY4CL1sAAWJFBgAwtc37E",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "miora-67ffd.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "miora-67ffd",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "miora-67ffd.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "709981652871",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyDsF-LjOVyViriY4CL1sAAWJFBgAwtc37E",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "miora-67ffd.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "miora-67ffd",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "miora-67ffd.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "709981652871",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522"
+      }
     }
   },
   "submit": {

@@ -6,8 +6,22 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
+  const getEnvVar = (key: string): string => {
+    return env[key] || process.env[key] || '';
+  };
+
+  const firebaseEnvVars = {
+    EXPO_PUBLIC_FIREBASE_API_KEY: getEnvVar('EXPO_PUBLIC_FIREBASE_API_KEY'),
+    EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: getEnvVar('EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN'),
+    EXPO_PUBLIC_FIREBASE_PROJECT_ID: getEnvVar('EXPO_PUBLIC_FIREBASE_PROJECT_ID'),
+    EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: getEnvVar('EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET'),
+    EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: getEnvVar('EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID'),
+    EXPO_PUBLIC_FIREBASE_APP_ID: getEnvVar('EXPO_PUBLIC_FIREBASE_APP_ID'),
+  };
+
   return {
     plugins: [react()],
+    envPrefix: ['VITE_', 'EXPO_PUBLIC_'],
     resolve: {
       extensions: [
         '.web.tsx',
@@ -27,12 +41,17 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: {
-      'process.env.EXPO_PUBLIC_FIREBASE_API_KEY': JSON.stringify(env.EXPO_PUBLIC_FIREBASE_API_KEY || ''),
-      'process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN': JSON.stringify(env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || ''),
-      'process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID': JSON.stringify(env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || ''),
-      'process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET': JSON.stringify(env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || ''),
-      'process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID': JSON.stringify(env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || ''),
-      'process.env.EXPO_PUBLIC_FIREBASE_APP_ID': JSON.stringify(env.EXPO_PUBLIC_FIREBASE_APP_ID || ''),
+      'process.env.NODE_ENV': JSON.stringify(mode === 'production' ? 'production' : 'development'),
+      'process.env.EXPO_PUBLIC_FIREBASE_API_KEY': JSON.stringify(firebaseEnvVars.EXPO_PUBLIC_FIREBASE_API_KEY),
+      'process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN': JSON.stringify(firebaseEnvVars.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN),
+      'process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID': JSON.stringify(firebaseEnvVars.EXPO_PUBLIC_FIREBASE_PROJECT_ID),
+      'process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET': JSON.stringify(firebaseEnvVars.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET),
+      'process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID': JSON.stringify(firebaseEnvVars.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID),
+      'process.env.EXPO_PUBLIC_FIREBASE_APP_ID': JSON.stringify(firebaseEnvVars.EXPO_PUBLIC_FIREBASE_APP_ID),
+      'process.env': JSON.stringify({
+        NODE_ENV: mode === 'production' ? 'production' : 'development',
+        ...firebaseEnvVars,
+      }),
     },
     optimizeDeps: {
       exclude: ['lucide-react'],
