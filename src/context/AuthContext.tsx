@@ -7,6 +7,7 @@ import {
   signOut as firebaseSignOut, 
   updateProfile as updateAuthProfile,
   GoogleAuthProvider,
+  GithubAuthProvider,
   signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
@@ -40,6 +41,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error: string | null }>;
   signInWithGoogle: (idToken?: string) => Promise<{ error: string | null }>;
+  signInWithGithub: (accessToken?: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<void>;
@@ -195,6 +197,75 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function signInWithGithub(accessToken?: string) {
+    try {
+      let githubUser: User | null = null;
+
+      if (accessToken) {
+        const credential = GithubAuthProvider.credential(accessToken);
+        const result = await signInWithCredential(auth, credential);
+        githubUser = result.user;
+      } else {
+        const provider = new GithubAuthProvider();
+        provider.addScope('user:email');
+
+        if (Platform.OS === 'web') {
+          const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
+          githubUser = result.user;
+        } else {
+          try {
+            const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
+            githubUser = result.user;
+          } catch (popupErr: any) {
+            if (
+              popupErr.code === 'auth/operation-not-supported-in-this-environment' ||
+              popupErr.code === 'auth/popup-blocked' ||
+              popupErr.code === 'auth/popup-closed-by-user' ||
+              popupErr.code === 'auth/argument-error'
+            ) {
+              await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
+              return { error: null };
+            }
+            throw popupErr;
+          }
+        }
+      }
+
+      if (githubUser) {
+        // Ensure user Firestore profile exists
+        const userRef = userDoc(githubUser.uid);
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          const now = new Date().toISOString();
+          const displayName = githubUser.displayName || githubUser.email?.split('@')[0] || 'User';
+          await setDoc(userRef, {
+            display_name: displayName,
+            email: githubUser.email || '',
+            photo_url: githubUser.photoURL || null,
+            currency: 'USD',
+            monthly_amount: 0,
+            savings_amount: 0,
+            emergency_target: 0,
+            emergency_current: 0,
+            emergency_monthly: 0,
+            onboarding_completed: false,
+            created_at: now,
+            updated_at: now,
+          });
+        }
+      }
+
+      return { error: null };
+    } catch (err: any) {
+      if (isDev) {
+        console.error('GitHub Sign-In Error:', err);
+      } else {
+        console.error('GitHub Sign-In Error code:', err?.code || 'auth_error');
+      }
+      return { error: err.message ?? 'GitHub Sign-In failed' };
+    }
+  }
+
   async function signOut() {
     await firebaseSignOut(auth);
     setProfile(null);
@@ -221,6 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signUp,
         signInWithGoogle,
+        signInWithGithub,
         signOut,
         refreshProfile,
         updateProfile,

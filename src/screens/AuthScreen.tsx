@@ -26,13 +26,21 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
 let GoogleAuthSession: typeof import('expo-auth-session/providers/google') | null = null;
+let AuthSession: typeof import('expo-auth-session') | null = null;
 try {
   const WebBrowser = require('expo-web-browser');
   if (WebBrowser && typeof WebBrowser.maybeCompleteAuthSession === 'function') {
     WebBrowser.maybeCompleteAuthSession();
   }
   GoogleAuthSession = require('expo-auth-session/providers/google');
+  AuthSession = require('expo-auth-session');
 } catch {}
+
+const githubDiscovery = {
+  authorizationEndpoint: 'https://github.com/login/oauth/authorize',
+  tokenEndpoint: 'https://github.com/login/oauth/access_token',
+  revocationEndpoint: 'https://github.com/settings/connections/applications',
+};
 
 type AuthScreenProps = {
   onSuccess?: () => void;
@@ -48,6 +56,17 @@ function GoogleIcon({ size = 18 }: { size?: number }) {
       <Path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
       <Path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.62z" />
       <Path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+    </Svg>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// GitHub Icon SVG
+// ─────────────────────────────────────────────────────────────
+function GithubIcon({ size = 18, color = '#24292F' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <Path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
     </Svg>
   );
 }
@@ -171,7 +190,7 @@ function LegalViewer({ view, onBack }: { view: LegalView; onBack: () => void }) 
 // Main AuthScreen
 // ─────────────────────────────────────────────────────────────
 export function AuthScreen({}: AuthScreenProps) {
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInWithGithub } = useAuth();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
@@ -181,6 +200,7 @@ export function AuthScreen({}: AuthScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [githubSubmitting, setGithubSubmitting] = useState(false);
 
   // Legal acceptance state
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -279,6 +299,69 @@ export function AuthScreen({}: AuthScreenProps) {
     }
   }
 
+  const githubClientId = process.env.EXPO_PUBLIC_GITHUB_CLIENT_ID;
+  const githubClientSecret = process.env.EXPO_PUBLIC_GITHUB_CLIENT_SECRET;
+
+  const [githubRequest, githubResponse, promptGithubAsync] = AuthSession?.useAuthRequest
+    ? AuthSession.useAuthRequest(
+        {
+          clientId: githubClientId || '',
+          clientSecret: githubClientSecret || '',
+          scopes: ['user:email'],
+          redirectUri: AuthSession.makeRedirectUri({ scheme: 'miora' }),
+        },
+        githubDiscovery
+      )
+    : [null, null, null];
+
+  useEffect(() => {
+    if (githubResponse?.type === 'success') {
+      const { access_token } = githubResponse.params;
+      if (access_token) {
+        setGithubSubmitting(true);
+        signInWithGithub(access_token).then((result) => {
+          if (result.error) {
+            setError(result.error);
+            setGithubSubmitting(false);
+          }
+        });
+      }
+    } else if (githubResponse?.type === 'error') {
+      setError((githubResponse.error as any)?.message || 'GitHub Auth failed');
+      setGithubSubmitting(false);
+    }
+  }, [githubResponse]);
+
+  async function handleGithubAuth() {
+    if (mode === 'signup' && !termsAccepted) {
+      setError('Please accept the Terms & Conditions and Privacy Policy to continue');
+      return;
+    }
+    setError(null);
+    setGithubSubmitting(true);
+
+    if (githubRequest && promptGithubAsync) {
+      try {
+        const res = await promptGithubAsync();
+        if (res?.type !== 'success') {
+          setGithubSubmitting(false);
+        }
+      } catch {
+        const result = await signInWithGithub();
+        if (result.error) {
+          setError(result.error);
+          setGithubSubmitting(false);
+        }
+      }
+    } else {
+      const result = await signInWithGithub();
+      if (result.error) {
+        setError(result.error);
+        setGithubSubmitting(false);
+      }
+    }
+  }
+
   function switchMode() {
     setMode(mode === 'signin' ? 'signup' : 'signin');
     setError(null);
@@ -318,13 +401,31 @@ export function AuthScreen({}: AuthScreenProps) {
                 size="lg"
                 onPress={handleGoogleAuth}
                 loading={googleSubmitting}
-                disabled={submitting || googleSubmitting}
-                style={styles.googleBtn}
+                disabled={submitting || googleSubmitting || githubSubmitting}
+                style={styles.socialBtn}
               >
                 <View style={styles.googleBtnContent}>
                   <GoogleIcon size={20} />
                   <Text style={styles.googleBtnText}>
                     {mode === 'signin' ? 'Log in with Google' : 'Sign up with Google'}
+                  </Text>
+                </View>
+              </Button>
+
+              {/* GitHub button */}
+              <Button
+                variant="outline"
+                fullWidth
+                size="lg"
+                onPress={handleGithubAuth}
+                loading={githubSubmitting}
+                disabled={submitting || googleSubmitting || githubSubmitting}
+                style={styles.socialBtn}
+              >
+                <View style={styles.googleBtnContent}>
+                  <GithubIcon size={20} />
+                  <Text style={styles.googleBtnText}>
+                    {mode === 'signin' ? 'Log in with GitHub' : 'Sign up with GitHub'}
                   </Text>
                 </View>
               </Button>
@@ -499,6 +600,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   googleBtn: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D1D1D6',
+    borderWidth: 1,
+    borderRadius: 14,
+  },
+  socialBtn: {
     backgroundColor: '#FFFFFF',
     borderColor: '#D1D1D6',
     borderWidth: 1,
