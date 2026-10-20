@@ -8,6 +8,7 @@ import {
   StatusBar,
   Image,
   BackHandler,
+  Platform,
 } from 'react-native';
 import {
   Mail,
@@ -243,31 +244,92 @@ export function AuthScreen({}: AuthScreenProps) {
   const googleAndroidClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID;
   const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
+  const isGoogleConfigured = Boolean(
+    (Platform.OS === 'android' && googleAndroidClientId) ||
+    (Platform.OS === 'ios' && googleIosClientId) ||
+    (Platform.OS === 'web' && googleWebClientId) ||
+    (googleAndroidClientId || googleWebClientId)
+  );
+
+  // Fallback placeholder IDs prevent expo-auth-session's invariantClientId from throwing
+  // on startup when client IDs are not yet configured in environment variables.
   const [googleRequest, googleResponse, promptAsync] = GoogleAuthSession?.useIdTokenAuthRequest
     ? GoogleAuthSession.useIdTokenAuthRequest({
-        clientId: googleWebClientId,
-        androidClientId: googleAndroidClientId,
-        iosClientId: googleIosClientId,
+        clientId: googleWebClientId || 'unconfigured-google-web-client-id',
+        androidClientId: googleAndroidClientId || 'unconfigured-google-android-client-id',
+        iosClientId: googleIosClientId || 'unconfigured-google-ios-client-id',
       })
     : [null, null, null];
 
   useEffect(() => {
     if (googleResponse?.type === 'success') {
-      const { id_token } = googleResponse.params;
-      if (id_token) {
+      const idToken =
+        googleResponse.params?.id_token ||
+        (googleResponse as any).authentication?.idToken;
+      const code = googleResponse.params?.code;
+
+      if (idToken) {
         setGoogleSubmitting(true);
-        signInWithGoogle(id_token).then((result) => {
+        signInWithGoogle(idToken).then((result) => {
           if (result.error) {
             setError(result.error);
-            setGoogleSubmitting(false);
           }
+          setGoogleSubmitting(false);
         });
+      } else if (code) {
+        setGoogleSubmitting(true);
+        const clientId =
+          Platform.OS === 'android'
+            ? googleAndroidClientId
+            : (googleWebClientId || googleAndroidClientId);
+
+        const bodyParams: Record<string, string> = {
+          client_id: clientId || '',
+          code,
+          grant_type: 'authorization_code',
+          redirect_uri: googleRequest?.redirectUri || 'com.miora.app:/oauthredirect',
+        };
+        if (googleRequest?.codeVerifier) {
+          bodyParams.code_verifier = googleRequest.codeVerifier;
+        }
+
+        fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams(bodyParams).toString(),
+        })
+          .then((res) => res.json())
+          .then((tokenData) => {
+            if (tokenData.error) {
+              throw new Error(tokenData.error_description || tokenData.error);
+            }
+            return signInWithGoogle(tokenData.id_token, tokenData.access_token);
+          })
+          .then((result) => {
+            if (result?.error) {
+              setError(result.error);
+            }
+          })
+          .catch((err) => {
+            setError(err.message || 'Google Auth code exchange failed');
+          })
+          .finally(() => {
+            setGoogleSubmitting(false);
+          });
+      } else {
+        setGoogleSubmitting(false);
       }
-    } else if (googleResponse?.type === 'error') {
-      setError((googleResponse.error as any)?.message || 'Google Auth failed');
+    } else if (
+      googleResponse?.type === 'error' ||
+      googleResponse?.type === 'dismiss' ||
+      googleResponse?.type === 'cancel'
+    ) {
+      if (googleResponse.type === 'error') {
+        setError((googleResponse.error as any)?.message || 'Google Auth failed');
+      }
       setGoogleSubmitting(false);
     }
-  }, [googleResponse]);
+  }, [googleResponse, googleRequest]);
 
   async function handleGoogleAuth() {
     if (mode === 'signup' && !termsAccepted) {
@@ -275,6 +337,19 @@ export function AuthScreen({}: AuthScreenProps) {
       return;
     }
     setError(null);
+
+    if (Platform.OS === 'android' && !googleAndroidClientId) {
+      setError(
+        'Google Sign-In on Android requires an Android OAuth Client ID. Please set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID in your environment.'
+      );
+      return;
+    }
+
+    if (!isGoogleConfigured) {
+      setError('Google Sign-In is not configured. Please define EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID or EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in your environment.');
+      return;
+    }
+
     setGoogleSubmitting(true);
 
     if (googleRequest && promptAsync) {
@@ -283,12 +358,9 @@ export function AuthScreen({}: AuthScreenProps) {
         if (res?.type !== 'success') {
           setGoogleSubmitting(false);
         }
-      } catch {
-        const result = await signInWithGoogle();
-        if (result.error) {
-          setError(result.error);
-          setGoogleSubmitting(false);
-        }
+      } catch (err: any) {
+        setError(err?.message || 'Failed to start Google sign-in');
+        setGoogleSubmitting(false);
       }
     } else {
       const result = await signInWithGoogle();
@@ -301,14 +373,21 @@ export function AuthScreen({}: AuthScreenProps) {
 
   const githubClientId = process.env.EXPO_PUBLIC_GITHUB_CLIENT_ID;
   const githubClientSecret = process.env.EXPO_PUBLIC_GITHUB_CLIENT_SECRET;
+  const isGithubConfigured = Boolean(githubClientId);
+
+  const githubRedirectUri =
+    process.env.EXPO_PUBLIC_GITHUB_REDIRECT_URI ||
+    (AuthSession?.makeRedirectUri
+      ? AuthSession.makeRedirectUri({ scheme: 'miora', path: 'callback' })
+      : 'miora://callback');
 
   const [githubRequest, githubResponse, promptGithubAsync] = AuthSession?.useAuthRequest
     ? AuthSession.useAuthRequest(
         {
-          clientId: githubClientId || '',
+          clientId: githubClientId || 'unconfigured-github-client-id',
           clientSecret: githubClientSecret || '',
           scopes: ['user:email'],
-          redirectUri: AuthSession.makeRedirectUri({ scheme: 'miora' }),
+          redirectUri: githubRedirectUri,
         },
         githubDiscovery
       )
@@ -316,18 +395,63 @@ export function AuthScreen({}: AuthScreenProps) {
 
   useEffect(() => {
     if (githubResponse?.type === 'success') {
-      const { access_token } = githubResponse.params;
+      const { access_token, code } = (githubResponse.params as any) || {};
+
       if (access_token) {
         setGithubSubmitting(true);
         signInWithGithub(access_token).then((result) => {
           if (result.error) {
             setError(result.error);
-            setGithubSubmitting(false);
           }
+          setGithubSubmitting(false);
         });
+      } else if (code) {
+        setGithubSubmitting(true);
+        fetch('https://github.com/login/oauth/access_token', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            client_id: githubClientId,
+            client_secret: githubClientSecret,
+            code,
+            redirect_uri: githubRedirectUri,
+          }),
+        })
+          .then((res) => res.json())
+          .then((tokenData) => {
+            if (tokenData.error) {
+              throw new Error(tokenData.error_description || tokenData.error);
+            }
+            if (!tokenData.access_token) {
+              throw new Error('No access token received from GitHub');
+            }
+            return signInWithGithub(tokenData.access_token);
+          })
+          .then((result) => {
+            if (result?.error) {
+              setError(result.error);
+            }
+          })
+          .catch((err) => {
+            setError(err.message || 'GitHub Authentication failed');
+          })
+          .finally(() => {
+            setGithubSubmitting(false);
+          });
+      } else {
+        setGithubSubmitting(false);
       }
-    } else if (githubResponse?.type === 'error') {
-      setError((githubResponse.error as any)?.message || 'GitHub Auth failed');
+    } else if (
+      githubResponse?.type === 'error' ||
+      githubResponse?.type === 'dismiss' ||
+      githubResponse?.type === 'cancel'
+    ) {
+      if (githubResponse.type === 'error') {
+        setError((githubResponse.error as any)?.message || 'GitHub Auth failed');
+      }
       setGithubSubmitting(false);
     }
   }, [githubResponse]);
@@ -338,20 +462,26 @@ export function AuthScreen({}: AuthScreenProps) {
       return;
     }
     setError(null);
+
+    if (!isGithubConfigured) {
+      setError('GitHub Sign-In is not configured. Please define EXPO_PUBLIC_GITHUB_CLIENT_ID in your environment.');
+      return;
+    }
+
     setGithubSubmitting(true);
 
     if (githubRequest && promptGithubAsync) {
       try {
+        if (__DEV__) {
+          console.log('[GitHub OAuth] Sending redirect_uri:', githubRequest.redirectUri);
+        }
         const res = await promptGithubAsync();
         if (res?.type !== 'success') {
           setGithubSubmitting(false);
         }
-      } catch {
-        const result = await signInWithGithub();
-        if (result.error) {
-          setError(result.error);
-          setGithubSubmitting(false);
-        }
+      } catch (err: any) {
+        setError(err?.message || 'Failed to start GitHub sign-in');
+        setGithubSubmitting(false);
       }
     } else {
       const result = await signInWithGithub();

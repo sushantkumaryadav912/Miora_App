@@ -13,7 +13,11 @@
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "miora-67ffd",
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "miora-67ffd.firebasestorage.app",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "709981652871",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522"
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "709981652871-ooh40oomj1outfprsq4vcrh3333omv6v.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GITHUB_CLIENT_ID": "Ov23liNxGegvzY9xfUsA",
+        "EXPO_PUBLIC_GITHUB_CLIENT_SECRET": "cc3276b7aa74b138b6396d0a88d17242c02e852a"
       }
     },
     "preview": {
@@ -24,7 +28,11 @@
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "miora-67ffd",
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "miora-67ffd.firebasestorage.app",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "709981652871",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522"
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "709981652871-ooh40oomj1outfprsq4vcrh3333omv6v.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GITHUB_CLIENT_ID": "Ov23liNxGegvzY9xfUsA",
+        "EXPO_PUBLIC_GITHUB_CLIENT_SECRET": "cc3276b7aa74b138b6396d0a88d17242c02e852a"
       }
     },
     "production": {
@@ -35,7 +43,11 @@
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "miora-67ffd",
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "miora-67ffd.firebasestorage.app",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "709981652871",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522"
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:709981652871:web:30da5ffa0735454b53f522",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "709981652871-ooh40oomj1outfprsq4vcrh3333omv6v.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GITHUB_CLIENT_ID": "Ov23liNxGegvzY9xfUsA",
+        "EXPO_PUBLIC_GITHUB_CLIENT_SECRET": "cc3276b7aa74b138b6396d0a88d17242c02e852a"
       }
     }
   },

@@ -111,11 +111,21 @@ export function ActivityScreen() {
                           <Icon size={18} color={txn.category?.color || '#007AFF'} />
                         </View>
                         <View style={styles.txnDetails}>
-                          <Text style={styles.txnTitle} numberOfLines={1}>
-                            {txn.merchant || txn.description || (isIncome ? 'Income' : 'Expense')}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={styles.txnTitle} numberOfLines={1}>
+                              {txn.merchant || txn.description || (isIncome ? 'Income' : 'Expense')}
+                            </Text>
+                            {txn.is_split ? (
+                              <View style={styles.splitBadge}>
+                                <Text style={styles.splitBadgeText}>Split</Text>
+                              </View>
+                            ) : null}
+                          </View>
                           <Text style={styles.txnMeta}>
-                            {txn.category?.name ?? 'Uncategorized'}
+                            {txn.is_split && txn.user_share != null
+                              ? `Your share: ${formatMoney(txn.user_share, profile?.currency ?? 'USD')} • `
+                              : ''}
+                            {txn.category?.name ?? (isIncome ? 'Income' : 'General')}
                             {txn.payment_method ? ` • ${txn.payment_method.toUpperCase()}` : ''}
                           </Text>
                         </View>
@@ -270,5 +280,18 @@ const styles = StyleSheet.create({
   },
   deleteBtn: {
     padding: 6,
+  },
+  splitBadge: {
+    backgroundColor: '#F5F5FF',
+    borderWidth: 1,
+    borderColor: '#D8D6FF',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  splitBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#5856D6',
   },
 });

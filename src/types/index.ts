@@ -62,6 +62,9 @@ export type Transaction = {
   created_at: string;
   updated_at: string;
   category?: Category | null;
+  is_split?: boolean;
+  split_shares?: { person_name: string; amount: number; settled?: boolean; debt_id?: string }[];
+  user_share?: number;
 };
 
 export type RecurringFrequency = 'weekly' | '28_days' | 'monthly' | 'yearly';
@@ -100,6 +103,7 @@ export type Debt = {
   status: DebtStatus;
   due_date?: string | null;
   notes?: string | null;
+  transaction_id?: string | null;
   created_at: string;
   updated_at: string;
 };

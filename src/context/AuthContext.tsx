@@ -40,7 +40,7 @@ type AuthContextValue = {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error: string | null }>;
-  signInWithGoogle: (idToken?: string) => Promise<{ error: string | null }>;
+  signInWithGoogle: (idToken?: string, accessToken?: string) => Promise<{ error: string | null }>;
   signInWithGithub: (accessToken?: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -127,12 +127,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signInWithGoogle(idToken?: string) {
+  async function signInWithGoogle(idToken?: string, accessToken?: string) {
     try {
       let googleUser: User | null = null;
 
-      if (idToken) {
-        const credential = GoogleAuthProvider.credential(idToken);
+      if (idToken || accessToken) {
+        const credential = GoogleAuthProvider.credential(idToken || null, accessToken || null);
         const result = await signInWithCredential(auth, credential);
         googleUser = result.user;
       } else {

@@ -6,7 +6,11 @@
     "orientation": "portrait",
     "icon": "./public/icon.png",
     "userInterfaceStyle": "automatic",
-    "scheme": "miora",
+    "scheme": [
+      "miora",
+      "com.miora.app",
+      "com.googleusercontent.apps.709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd"
+    ],
     "splash": {
       "image": "./public/icon.png",
       "resizeMode": "contain",
@@ -18,7 +22,21 @@
       "adaptiveIcon": {
         "foregroundImage": "./public/icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            { "scheme": "miora" },
+            { "scheme": "com.miora.app" },
+            { "scheme": "com.googleusercontent.apps.709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd" }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "ios": {
       "bundleIdentifier": "com.miora.app",
