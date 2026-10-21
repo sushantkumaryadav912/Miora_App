@@ -8,6 +8,9 @@ import {
   CreditCard,
   Calendar,
   Award,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Users,
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
@@ -65,7 +68,43 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
     });
   }, [transactions, timeRange]);
 
-  // Aggregate Category Spending
+  // Filter income transactions by selected date range
+  const filteredIncomeTxns = useMemo(() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+
+    return transactions.filter((t) => {
+      if (t.type !== 'income') return false;
+      const tDate = new Date(t.date);
+
+      switch (timeRange) {
+        case 'this_month':
+          return tDate.getFullYear() === currentYear && tDate.getMonth() === currentMonth;
+        case 'last_month': {
+          const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+          const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+          return tDate.getFullYear() === lastMonthYear && tDate.getMonth() === lastMonth;
+        }
+        case '3_months': {
+          const threeMonthsAgo = new Date();
+          threeMonthsAgo.setMonth(now.getMonth() - 3);
+          return tDate >= threeMonthsAgo;
+        }
+        case 'year':
+          return tDate.getFullYear() === currentYear;
+        case 'all':
+        default:
+          return true;
+      }
+    });
+  }, [transactions, timeRange]);
+
+  const totalIncome = useMemo(() => {
+    return filteredIncomeTxns.reduce((sum, t) => sum + t.amount, 0);
+  }, [filteredIncomeTxns]);
+
+  // Aggregate Category Spending (using net user share for split transactions)
   const categoryStats = useMemo(() => {
     const map: Record<string, { total: number; count: number; name: string; color: string; icon: string }> = {};
 
@@ -83,11 +122,12 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
     let uncategorizedCount = 0;
 
     filteredTxns.forEach((t) => {
+      const amount = (t.is_split && typeof t.user_share === 'number') ? t.user_share : t.amount;
       if (t.category_id && map[t.category_id]) {
-        map[t.category_id].total += t.amount;
+        map[t.category_id].total += amount;
         map[t.category_id].count += 1;
       } else {
-        uncategorizedTotal += t.amount;
+        uncategorizedTotal += amount;
         uncategorizedCount += 1;
       }
     });
@@ -102,7 +142,10 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
       };
     }
 
-    const totalExpense = filteredTxns.reduce((sum, t) => sum + t.amount, 0);
+    const totalExpense = filteredTxns.reduce(
+      (sum, t) => sum + ((t.is_split && typeof t.user_share === 'number') ? t.user_share : t.amount),
+      0
+    );
 
     const list = Object.entries(map)
       .map(([id, data]) => ({
@@ -116,6 +159,11 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
     return { list, totalExpense };
   }, [categories, filteredTxns]);
 
+  // Count split transactions in active period
+  const splitTxns = useMemo(() => {
+    return filteredTxns.filter((t) => t.is_split);
+  }, [filteredTxns]);
+
   // Payment Method Breakdown
   const paymentStats = useMemo(() => {
     const counts: Record<string, { total: number; count: number }> = {
@@ -127,8 +175,9 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
 
     filteredTxns.forEach((t) => {
       const pm = (t.payment_method?.toLowerCase() || 'upi') as keyof typeof counts;
+      const amount = (t.is_split && typeof t.user_share === 'number') ? t.user_share : t.amount;
       if (counts[pm]) {
-        counts[pm].total += t.amount;
+        counts[pm].total += amount;
         counts[pm].count += 1;
       }
     });
@@ -162,7 +211,7 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
       const tDate = new Date(t.date);
       const mIdx = months.findIndex((m) => m.year === tDate.getFullYear() && m.month === tDate.getMonth());
       if (mIdx !== -1) {
-        months[mIdx].total += t.amount;
+        months[mIdx].total += (t.is_split && typeof t.user_share === 'number') ? t.user_share : t.amount;
       }
     });
 
@@ -177,7 +226,7 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
 
     filteredTxns.forEach((t) => {
       const d = new Date(t.date).getDay();
-      totals[d] += t.amount;
+      totals[d] += (t.is_split && typeof t.user_share === 'number') ? t.user_share : t.amount;
     });
 
     const max = Math.max(...totals, 1);
@@ -196,7 +245,7 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
     filteredTxns.forEach((t) => {
       const name = t.merchant?.trim() || t.description?.trim() || 'General Expense';
       if (!map[name]) map[name] = { total: 0, count: 0 };
-      map[name].total += t.amount;
+      map[name].total += (t.is_split && typeof t.user_share === 'number') ? t.user_share : t.amount;
       map[name].count += 1;
     });
 
@@ -309,6 +358,87 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
             </View>
           </View>
         </View>
+
+        {/* Split Bills Indicator */}
+        {splitTxns.length > 0 && (
+          <View style={styles.splitNotice}>
+            <Users size={14} color="#5856D6" />
+            <Text style={styles.splitNoticeText}>
+              Includes {splitTxns.length} split {splitTxns.length === 1 ? 'bill' : 'bills'} (reflecting your personal share)
+            </Text>
+          </View>
+        )}
+
+        {/* Cash Flow Summary Card (when income transactions exist) */}
+        {totalIncome > 0 && (
+          <View style={styles.cashFlowCard}>
+            <View style={styles.cashFlowHeader}>
+              <View style={styles.cashFlowTitleRow}>
+                <TrendingUp size={16} color="#1C1C1E" />
+                <Text style={styles.cashFlowTitle}>Cash Flow</Text>
+              </View>
+              <View
+                style={[
+                  styles.cashFlowBadge,
+                  {
+                    backgroundColor:
+                      totalIncome >= categoryStats.totalExpense ? '#34C75920' : '#FF950020',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.cashFlowBadgeText,
+                    {
+                      color:
+                        totalIncome >= categoryStats.totalExpense ? '#34C759' : '#FF9500',
+                    },
+                  ]}
+                >
+                  {totalIncome >= categoryStats.totalExpense ? 'Net Surplus' : 'Net Deficit'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.cashFlowGrid}>
+              <View style={styles.cashFlowCol}>
+                <View style={styles.cashFlowLabelRow}>
+                  <ArrowDownLeft size={13} color="#34C759" />
+                  <Text style={styles.cashFlowLabel}>Inflows</Text>
+                </View>
+                <Text style={[styles.cashFlowValue, { color: '#34C759' }]}>
+                  +{formatMoney(totalIncome, currency)}
+                </Text>
+              </View>
+              <View style={styles.cashFlowDivider} />
+              <View style={styles.cashFlowCol}>
+                <View style={styles.cashFlowLabelRow}>
+                  <ArrowUpRight size={13} color="#FF3B30" />
+                  <Text style={styles.cashFlowLabel}>Outflows</Text>
+                </View>
+                <Text style={[styles.cashFlowValue, { color: '#FF3B30' }]}>
+                  -{formatMoney(categoryStats.totalExpense, currency)}
+                </Text>
+              </View>
+              <View style={styles.cashFlowDivider} />
+              <View style={styles.cashFlowCol}>
+                <Text style={styles.cashFlowLabel}>Net</Text>
+                <Text
+                  style={[
+                    styles.cashFlowValue,
+                    {
+                      color:
+                        totalIncome >= categoryStats.totalExpense ? '#34C759' : '#FF3B30',
+                    },
+                  ]}
+                >
+                  {totalIncome >= categoryStats.totalExpense ? '+' : ''}
+                  {formatMoney(totalIncome - categoryStats.totalExpense, currency)}
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
 
         {/* SECTION 1: Category Breakdown Donut Chart */}
         <View style={styles.section}>
@@ -767,6 +897,88 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  splitNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F4F3FF',
+    borderWidth: 1,
+    borderColor: '#E0DEFF',
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+  },
+  splitNoticeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#5856D6',
+    flex: 1,
+  },
+  cashFlowCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    gap: 12,
+  },
+  cashFlowHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cashFlowTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cashFlowTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  cashFlowBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  cashFlowBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  cashFlowGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F9F9FB',
+    borderRadius: 12,
+    padding: 12,
+  },
+  cashFlowCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  cashFlowLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginBottom: 3,
+  },
+  cashFlowLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#8E8E93',
+    marginBottom: 2,
+  },
+  cashFlowValue: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  cashFlowDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: '#E5E5EA',
   },
   section: {
     gap: 10,

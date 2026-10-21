@@ -31,7 +31,9 @@ export function Onboarding({ onComplete }: OnboardingProps) {
 
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
   const [currency, setCurrency] = useState(profile?.currency ?? 'USD');
+  const [currentBalance, setCurrentBalance] = useState('');
   const [monthlyAmount, setMonthlyAmount] = useState('');
+  const [salaryDay, setSalaryDay] = useState('1');
   const [savingsAmount, setSavingsAmount] = useState('');
   const [emergencyTarget, setEmergencyTarget] = useState('');
   const [emergencyMonthly, setEmergencyMonthly] = useState('');
@@ -62,7 +64,9 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     await updateDoc(userDoc(uid), {
       display_name: displayName.trim() || 'New User',
       currency,
+      current_balance: parseFloat(currentBalance) || 0,
       monthly_amount: parseFloat(monthlyAmount) || 0,
+      salary_day: Math.min(31, Math.max(1, parseInt(salaryDay) || 1)),
       savings_amount: parseFloat(savingsAmount) || 0,
       emergency_target: parseFloat(emergencyTarget) || 0,
       emergency_monthly: parseFloat(emergencyMonthly) || 0,
@@ -155,14 +159,52 @@ export function Onboarding({ onComplete }: OnboardingProps) {
           ) : null}
 
           {step === 1 ? (
-            <Input
-              label={`Monthly income (${currencySymbol})`}
-              keyboardType="numeric"
-              placeholder="e.g. 50000"
-              value={monthlyAmount}
-              onChangeText={setMonthlyAmount}
-              hint="Include salary, freelance, and regular income"
-            />
+            <>
+              <Input
+                label={`Current balance with you (${currencySymbol})`}
+                keyboardType="numeric"
+                placeholder="e.g. 25000"
+                value={currentBalance}
+                onChangeText={setCurrentBalance}
+                hint="Actual liquid cash in your bank accounts & wallet right now"
+              />
+              <Input
+                label={`Monthly salary / income (${currencySymbol})`}
+                keyboardType="numeric"
+                placeholder="e.g. 50000"
+                value={monthlyAmount}
+                onChangeText={setMonthlyAmount}
+                hint="Your expected monthly salary or recurring income"
+              />
+              <Text style={styles.fieldLabel}>Salary arrival day of the month</Text>
+              <View style={styles.salaryDayRow}>
+                {['1', '5', '10', '25', '30'].map((day) => {
+                  const isSel = salaryDay === day;
+                  return (
+                    <Pressable
+                      key={day}
+                      onPress={() => setSalaryDay(day)}
+                      style={[styles.salaryDayPill, isSel && styles.salaryDayPillActive]}
+                    >
+                      <Text style={[styles.salaryDayPillText, isSel && styles.salaryDayPillTextActive]}>
+                        {day === '1' ? '1st' : `${day}th`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Input
+                label="Or specific day (1-31)"
+                keyboardType="numeric"
+                placeholder="e.g. 7"
+                value={salaryDay}
+                onChangeText={(val) => {
+                  const num = parseInt(val);
+                  if (!val || (num >= 1 && num <= 31)) setSalaryDay(val);
+                }}
+                hint="Miora tracks pre-salary periods until this day each month"
+              />
+            </>
           ) : null}
 
           {step === 2 ? (
@@ -234,7 +276,9 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               <Card padding="lg" style={styles.reviewCard}>
                 <Text style={styles.reviewTitle}>Your Financial Model</Text>
                 <View style={styles.reviewRows}>
-                  <ReviewRow label="Monthly income" value={`${currencySymbol}${parseFloat(monthlyAmount) || 0}`} />
+                  <ReviewRow label="Current balance (in hand/bank)" value={`${currencySymbol}${parseFloat(currentBalance) || 0}`} />
+                  <ReviewRow label="Monthly salary" value={`${currencySymbol}${parseFloat(monthlyAmount) || 0}`} />
+                  <ReviewRow label="Salary arrival day" value={`${salaryDay === '1' ? '1st' : `${salaryDay}th`} of month`} />
                   <ReviewRow label="Savings (protected)" value={`${currencySymbol}${parseFloat(savingsAmount) || 0}`} />
                   <ReviewRow label="Emergency fund target" value={`${currencySymbol}${parseFloat(emergencyTarget) || 0}`} />
                   <ReviewRow label="Emergency monthly" value={`${currencySymbol}${parseFloat(emergencyMonthly) || 0}`} />
@@ -345,6 +389,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  salaryDayRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  salaryDayPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+  },
+  salaryDayPillActive: {
+    borderColor: '#007AFF',
+    backgroundColor: '#EAF3FF',
+  },
+  salaryDayPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6E6E73',
+  },
+  salaryDayPillTextActive: {
+    color: '#007AFF',
+    fontWeight: '700',
   },
   currencyCard: {
     width: '31%',

@@ -21,6 +21,10 @@ export type Profile = {
   emergency_target: number;
   emergency_current: number;
   emergency_monthly: number;
+  /** Opening / initial liquid balance in hand and bank accounts */
+  current_balance?: number;
+  /** Day of the month when salary or main monthly income is credited (1 - 31, default 1) */
+  salary_day?: number;
   rollover_enabled?: boolean;
   /** Amount the user manually seeded as their starting rollover surplus (set once on first enable) */
   initial_rollover_amount?: number;
@@ -131,6 +135,19 @@ export type BudgetSummary = {
   rolloverAmount?: number;
   netDebtsReceivable?: number;
   netDebtsPayable?: number;
+  extraIncome?: number;
+  /** Real-time liquid cash currently in hand/bank (initial balance + all income - all expenses) */
+  currentBalance: number;
+  /** Scheduled salary arrival day (1-31) */
+  salaryDay: number;
+  /** Whether the current cycle's salary has arrived */
+  isSalaryCredited: boolean;
+  /** Number of days remaining until salary day (0 if already credited) */
+  daysUntilSalary: number;
+  /** Base expected salary amount */
+  salaryAmount: number;
+  /** Daily safe spending rate before salary arrives */
+  dailySafeBeforeSalary?: number;
 };
 
 export type CategorySpending = {

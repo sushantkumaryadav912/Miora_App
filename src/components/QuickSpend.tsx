@@ -379,45 +379,49 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
         <View style={styles.formContainer}>
           {/* ── Transaction Mode Tabs ── */}
           <View style={styles.modeTabBar}>
-            <Pressable
-              onPress={() => setMode('expense')}
-              style={[styles.modeTab, mode === 'expense' && styles.modeTabActiveExpense]}
-            >
-              <Receipt size={14} color={mode === 'expense' ? '#FF3B30' : '#8E8E93'} />
-              <Text style={[styles.modeTabText, mode === 'expense' && styles.modeTabTextActiveExpense]}>
-                Expense
-              </Text>
-            </Pressable>
+            <View style={styles.modeTabRow}>
+              <Pressable
+                onPress={() => setMode('expense')}
+                style={[styles.modeTab, mode === 'expense' && styles.modeTabActiveExpense]}
+              >
+                <Receipt size={16} color={mode === 'expense' ? '#FF3B30' : '#8E8E93'} />
+                <Text style={[styles.modeTabText, mode === 'expense' && styles.modeTabTextActiveExpense]}>
+                  Expense
+                </Text>
+              </Pressable>
 
-            <Pressable
-              onPress={() => setMode('income')}
-              style={[styles.modeTab, mode === 'income' && styles.modeTabActiveIncome]}
-            >
-              <ArrowDownLeft size={14} color={mode === 'income' ? '#34C759' : '#8E8E93'} />
-              <Text style={[styles.modeTabText, mode === 'income' && styles.modeTabTextActiveIncome]}>
-                Income
-              </Text>
-            </Pressable>
+              <Pressable
+                onPress={() => setMode('income')}
+                style={[styles.modeTab, mode === 'income' && styles.modeTabActiveIncome]}
+              >
+                <ArrowDownLeft size={16} color={mode === 'income' ? '#34C759' : '#8E8E93'} />
+                <Text style={[styles.modeTabText, mode === 'income' && styles.modeTabTextActiveIncome]}>
+                  Income
+                </Text>
+              </Pressable>
+            </View>
 
-            <Pressable
-              onPress={() => setMode('split')}
-              style={[styles.modeTab, mode === 'split' && styles.modeTabActiveSplit]}
-            >
-              <Users size={14} color={mode === 'split' ? '#5856D6' : '#8E8E93'} />
-              <Text style={[styles.modeTabText, mode === 'split' && styles.modeTabTextActiveSplit]}>
-                Split
-              </Text>
-            </Pressable>
+            <View style={styles.modeTabRow}>
+              <Pressable
+                onPress={() => setMode('split')}
+                style={[styles.modeTab, mode === 'split' && styles.modeTabActiveSplit]}
+              >
+                <Users size={16} color={mode === 'split' ? '#5856D6' : '#8E8E93'} />
+                <Text style={[styles.modeTabText, mode === 'split' && styles.modeTabTextActiveSplit]}>
+                  Split
+                </Text>
+              </Pressable>
 
-            <Pressable
-              onPress={() => setMode('lend')}
-              style={[styles.modeTab, mode === 'lend' && styles.modeTabActiveLend]}
-            >
-              <Wallet size={14} color={mode === 'lend' ? '#FF9500' : '#8E8E93'} />
-              <Text style={[styles.modeTabText, mode === 'lend' && styles.modeTabTextActiveLend]}>
-                Lend/Borrow
-              </Text>
-            </Pressable>
+              <Pressable
+                onPress={() => setMode('lend')}
+                style={[styles.modeTab, mode === 'lend' && styles.modeTabActiveLend]}
+              >
+                <Wallet size={16} color={mode === 'lend' ? '#FF9500' : '#8E8E93'} />
+                <Text style={[styles.modeTabText, mode === 'lend' && styles.modeTabTextActiveLend]}>
+                  Lend / Borrow
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           {/* ── Amount Section ── */}
@@ -707,7 +711,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
                   style={[styles.lendSubtypeBtn, lendType === 'lent' && styles.lendSubtypeBtnActiveLent]}
                 >
                   <ArrowDownLeft size={16} color={lendType === 'lent' ? '#34C759' : '#8E8E93'} />
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={[styles.lendSubtypeTitle, lendType === 'lent' && styles.lendSubtypeTitleActiveLent]}>
                       I Lent Money
                     </Text>
@@ -720,7 +724,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
                   style={[styles.lendSubtypeBtn, lendType === 'borrowed' && styles.lendSubtypeBtnActiveBorrowed]}
                 >
                   <ArrowUpRight size={16} color={lendType === 'borrowed' ? '#FF3B30' : '#8E8E93'} />
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={[styles.lendSubtypeTitle, lendType === 'borrowed' && styles.lendSubtypeTitleActiveBorrowed]}>
                       I Borrowed
                     </Text>
@@ -817,20 +821,25 @@ const styles = StyleSheet.create({
     minHeight: 320,
   },
   modeTabBar: {
-    flexDirection: 'row',
     backgroundColor: '#F2F2F7',
-    borderRadius: 12,
-    padding: 3,
-    gap: 4,
+    borderRadius: 14,
+    padding: 4,
+    gap: 6,
+  },
+  modeTabRow: {
+    flexDirection: 'row',
+    gap: 6,
   },
   modeTab: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 9,
-    gap: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    minHeight: 42,
+    gap: 6,
   },
   modeTabActiveExpense: {
     backgroundColor: '#FFFFFF',
@@ -865,7 +874,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   modeTabText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: '#8E8E93',
   },

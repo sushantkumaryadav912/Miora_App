@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet, BackHandler } from 'react-native';
-import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, PieChart, Users, FileText, Lock, Trash2, AlertTriangle } from 'lucide-react-native';
+import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, PieChart, Users, FileText, Lock, Trash2, AlertTriangle, Calendar } from 'lucide-react-native';
 import { addDoc, updateDoc, deleteDoc, getDocs, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
@@ -49,7 +49,9 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
 
   // Financial model editing states
   const [editingMoney, setEditingMoney] = useState(false);
+  const [currentBalance, setCurrentBalance] = useState(String(profile?.current_balance ?? ''));
   const [monthlyAmount, setMonthlyAmount] = useState(String(profile?.monthly_amount ?? ''));
+  const [salaryDay, setSalaryDay] = useState(String(profile?.salary_day ?? '1'));
   const [savingsAmount, setSavingsAmount] = useState(String(profile?.savings_amount ?? ''));
   const [rolloverEnabled, setRolloverEnabled] = useState(profile?.rollover_enabled ?? false);
   const [initialRolloverAmount, setInitialRolloverAmount] = useState(
@@ -139,7 +141,9 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
       const seedAmt = parseFloat(initialRolloverAmount) || 0;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const updates: Record<string, any> = {
+        current_balance: parseFloat(currentBalance) || 0,
         monthly_amount: parseFloat(monthlyAmount) || 0,
+        salary_day: Math.min(31, Math.max(1, parseInt(salaryDay) || 1)),
         savings_amount: parseFloat(savingsAmount) || 0,
         rollover_enabled: rolloverEnabled,
       };
@@ -306,7 +310,13 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Financial Model</Text>
           <Card padding="none">
-            <Row icon={<Wallet size={18} color="#007AFF" />} label="Monthly income" value={formatMoney(profile.monthly_amount, profile.currency)} />
+            <Row icon={<Wallet size={18} color="#007AFF" />} label="Current balance" value={formatMoney(profile.current_balance ?? 0, profile.currency)} />
+            <Row icon={<Wallet size={18} color="#34C759" />} label="Monthly salary" value={formatMoney(profile.monthly_amount, profile.currency)} />
+            <Row
+              icon={<Calendar size={18} color="#FF9500" />}
+              label="Salary payday"
+              value={`${(profile.salary_day ?? 1) === 1 ? '1st' : `${profile.salary_day ?? 1}th`} of month`}
+            />
             <Row icon={<Shield size={18} color="#34C759" />} label="Monthly savings" value={formatMoney(profile.savings_amount, profile.currency)} />
             <Row
               icon={<Shield size={18} color="#5856D6" />}
@@ -496,10 +506,26 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           <Modal open onClose={() => setEditingMoney(false)} title="Edit Financial Model">
             <View style={styles.modalForm}>
               <Input
-                label={`Monthly income (${profile.currency})`}
+                label={`Current balance in hand / bank (${profile.currency})`}
+                keyboardType="numeric"
+                value={currentBalance}
+                onChangeText={setCurrentBalance}
+                hint="Actual liquid money currently with you in bank and cash"
+              />
+              <Input
+                label={`Monthly salary / main income (${profile.currency})`}
                 keyboardType="numeric"
                 value={monthlyAmount}
                 onChangeText={setMonthlyAmount}
+                hint="Expected monthly salary or regular earnings"
+              />
+              <Input
+                label="Salary arrival day of the month (1-31)"
+                keyboardType="numeric"
+                value={salaryDay}
+                onChangeText={setSalaryDay}
+                placeholder="e.g. 1, 5, 10, 25"
+                hint="Day when your salary is credited each month"
               />
               <Input
                 label={`Monthly savings (${profile.currency})`}

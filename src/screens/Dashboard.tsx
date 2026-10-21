@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon } from 'lucide-react-native';
+import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { calculateBudgetSummary, calculateCategorySpending, getSpendingInsights } from '@/lib/budget';
@@ -16,11 +16,21 @@ type DashboardProps = {
 
 export function Dashboard({ onNavigate }: DashboardProps) {
   const { profile } = useAuth();
-  const { transactions, recurring, categories, loading } = useWorkspaceData();
+  const { transactions, recurring, categories, debts, loading } = useWorkspaceData();
 
   const summary = useMemo(
-    () => (profile ? calculateBudgetSummary(profile, recurring, transactions) : null),
-    [profile, recurring, transactions]
+    () => (profile ? calculateBudgetSummary(profile, recurring, transactions, debts) : null),
+    [profile, recurring, transactions, debts]
+  );
+
+  const activeDebts = useMemo(() => debts.filter((d) => d.status !== 'settled'), [debts]);
+  const lentTotal = useMemo(
+    () => activeDebts.filter((d) => d.type === 'lent').reduce((s, d) => s + (d.remaining_amount != null ? d.remaining_amount : d.amount), 0),
+    [activeDebts]
+  );
+  const borrowedTotal = useMemo(
+    () => activeDebts.filter((d) => d.type === 'borrowed').reduce((s, d) => s + (d.remaining_amount != null ? d.remaining_amount : d.amount), 0),
+    [activeDebts]
   );
 
   const categorySpending = useMemo(
@@ -82,15 +92,33 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         {/* Safe to Spend Hero Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
-            <Text style={styles.heroLabel}>Safe to Spend</Text>
-            <View style={styles.heroBadge}>
-              <Text style={styles.heroBadgeText}>{getCurrentMonthName()}</Text>
+            <View>
+              <Text style={styles.heroLabel}>
+                {summary.isSalaryCredited ? 'Safe to Spend' : 'Safe to Spend (Pre-Salary)'}
+              </Text>
+              <Text style={styles.heroBalanceText}>
+                Balance in hand: {formatMoney(summary.currentBalance, profile.currency)}
+              </Text>
+            </View>
+            <View style={[styles.heroBadge, !summary.isSalaryCredited && styles.heroBadgePending]}>
+              <Text style={styles.heroBadgeText}>
+                {summary.isSalaryCredited
+                  ? getCurrentMonthName()
+                  : `Salary in ${summary.daysUntilSalary}d`}
+              </Text>
             </View>
           </View>
           <Text style={styles.heroAmount}>
             {formatMoney(summary.safeToSpend, profile.currency)}
           </Text>
-          {summary.rolloverAmount && summary.rolloverAmount > 0 ? (
+          {!summary.isSalaryCredited ? (
+            <View style={styles.heroSalaryNotice}>
+              <Calendar size={13} color="#EAF3FF" />
+              <Text style={styles.heroSalaryNoticeText}>
+                Salary of {formatMoney(summary.salaryAmount, profile.currency)} arrives on the {summary.salaryDay === 1 ? '1st' : `${summary.salaryDay}th`}
+              </Text>
+            </View>
+          ) : summary.rolloverAmount && summary.rolloverAmount > 0 ? (
             <View style={styles.heroRolloverBadge}>
               <Text style={styles.heroRolloverText}>
                 +{formatMoney(summary.rolloverAmount, profile.currency)} surplus rolled over
@@ -101,11 +129,15 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             <View style={styles.heroMetaItem}>
               <Calendar size={14} color="#EAF3FF" />
               <Text style={styles.heroMetaText}>
-                {formatMoney(Math.round(summary.dailySafeSpending), profile.currency)}/day
+                {formatMoney(Math.round(summary.dailySafeSpending), profile.currency)}/day {!summary.isSalaryCredited ? 'till salary' : ''}
               </Text>
             </View>
             <Text style={styles.heroMetaDot}>•</Text>
-            <Text style={styles.heroMetaText}>{summary.daysRemaining} days left</Text>
+            <Text style={styles.heroMetaText}>
+              {!summary.isSalaryCredited
+                ? `${summary.daysUntilSalary} days until payday`
+                : `${summary.daysRemaining} days left`}
+            </Text>
           </View>
         </View>
 
@@ -218,6 +250,31 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </View>
         </View>
 
+        {/* Friends & Family Dues Card (from Split / Lend / Borrow) */}
+        {activeDebts.length > 0 ? (
+          <Card padding="md" onPress={() => onNavigate('budget')} style={styles.duesCard}>
+            <View style={styles.duesRow}>
+              <View style={styles.duesIconCircle}>
+                <Users size={18} color="#5856D6" />
+              </View>
+              <View style={styles.duesInfoCol}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.duesTitle}>Peer Debts & Dues</Text>
+                  <View style={styles.duesBadge}>
+                    <Text style={styles.duesBadgeText}>{activeDebts.length} active</Text>
+                  </View>
+                </View>
+                <Text style={styles.duesSub} numberOfLines={1}>
+                  {lentTotal > 0 ? `Owed to you: ${formatMoney(lentTotal, profile.currency)}` : ''}
+                  {lentTotal > 0 && borrowedTotal > 0 ? ' • ' : ''}
+                  {borrowedTotal > 0 ? `You owe: ${formatMoney(borrowedTotal, profile.currency)}` : ''}
+                </Text>
+              </View>
+              <ChevronRight size={18} color="#8E8E93" />
+            </View>
+          </Card>
+        ) : null}
+
         {/* Recent activity */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -231,26 +288,44 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           <Card padding="none">
             {recentTxns.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>No expenses yet. Tap + to log your first one.</Text>
+                <Text style={styles.emptyText}>No transactions yet. Tap + to log your first one.</Text>
               </View>
             ) : (
               recentTxns.map((txn, i) => {
-                const Icon = txn.category ? getCategoryIcon(txn.category.icon) : Receipt;
+                const isIncome = txn.type === 'income';
+                const Icon = txn.category
+                  ? getCategoryIcon(txn.category.icon)
+                  : isIncome
+                  ? ArrowDownLeft
+                  : txn.is_split
+                  ? Users
+                  : Receipt;
+                const iconColor = txn.category?.color || (isIncome ? '#34C759' : txn.is_split ? '#5856D6' : '#007AFF');
                 return (
                   <View key={txn.id} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
-                    <View style={[styles.txnIconCircle, { backgroundColor: (txn.category?.color || '#007AFF') + '20' }]}>
-                      <Icon size={18} color={txn.category?.color || '#007AFF'} />
+                    <View style={[styles.txnIconCircle, { backgroundColor: iconColor + '20' }]}>
+                      <Icon size={18} color={iconColor} />
                     </View>
                     <View style={styles.txnDetails}>
-                      <Text style={styles.txnTitle} numberOfLines={1}>
-                        {txn.merchant || txn.description || 'Expense'}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.txnTitle} numberOfLines={1}>
+                          {txn.merchant || txn.description || (isIncome ? 'Income' : 'Expense')}
+                        </Text>
+                        {txn.is_split ? (
+                          <View style={styles.splitBadge}>
+                            <Text style={styles.splitBadgeText}>Split</Text>
+                          </View>
+                        ) : null}
+                      </View>
                       <Text style={styles.txnMeta}>
-                        {txn.category?.name ?? 'Uncategorized'} • {new Date(txn.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        {txn.is_split && txn.user_share != null
+                          ? `Your share: ${formatMoney(txn.user_share, profile.currency)} • `
+                          : ''}
+                        {txn.category?.name ?? (isIncome ? 'Income' : 'General')} • {new Date(txn.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                       </Text>
                     </View>
-                    <Text style={styles.txnAmount}>
-                      -{formatMoney(txn.amount, profile.currency)}
+                    <Text style={[styles.txnAmount, isIncome && styles.incomeText]}>
+                      {isIncome ? '+' : '-'}{formatMoney(txn.amount, profile.currency)}
                     </Text>
                   </View>
                 );
@@ -361,16 +436,44 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#EAF3FF',
   },
+  heroBalanceText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.85)',
+    marginTop: 2,
+  },
   heroBadge: {
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
   },
+  heroBadgePending: {
+    backgroundColor: 'rgba(255, 149, 0, 0.35)',
+    borderColor: 'rgba(255, 255, 255, 0.4)',
+    borderWidth: 1,
+  },
   heroBadgeText: {
     fontSize: 11,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+  heroSalaryNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  heroSalaryNoticeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#EAF3FF',
   },
   heroAmount: {
     fontSize: 36,
@@ -605,5 +708,65 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#1C1C1E',
+  },
+  incomeText: {
+    color: '#34C759',
+  },
+  splitBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    backgroundColor: '#F5F5FF',
+    borderWidth: 1,
+    borderColor: '#D8D6FF',
+  },
+  splitBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#5856D6',
+  },
+  duesCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+  },
+  duesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  duesIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#F5F5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  duesInfoCol: {
+    flex: 1,
+  },
+  duesTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  duesBadge: {
+    backgroundColor: '#EAF3FF',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  duesBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  duesSub: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginTop: 2,
+    fontWeight: '500',
   },
 });

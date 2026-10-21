@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { Target, Trash2, TrendingUp, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { Target, Trash2, TrendingUp, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Users, ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { deleteDoc, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
@@ -12,14 +12,14 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { GoalsSkeleton } from '@/components/skeletons/GoalsSkeleton';
-import type { Goal, RecurringExpense } from '@/types';
+import type { Goal, RecurringExpense, Debt } from '@/types';
 
 const GOAL_COLORS = ['#007AFF', '#34C759', '#FF9500', '#AF52DE', '#FF2D55', '#5AC8FA'];
-type CalFilter = 'all' | 'recurring' | 'goals';
+type CalFilter = 'all' | 'recurring' | 'goals' | 'debts';
 
 export function GoalsScreen() {
   const { profile, user } = useAuth();
-  const { goals, recurring, refreshGoals, loading } = useWorkspaceData();
+  const { goals, recurring, debts, refreshGoals, loading } = useWorkspaceData();
   const [viewMode, setViewMode] = useState<'goals' | 'calendar'>('goals');
   const [showAdd, setShowAdd] = useState(false);
   const [contributingTo, setContributingTo] = useState<Goal | null>(null);
@@ -172,7 +172,7 @@ export function GoalsScreen() {
           </>
         ) : (
           /* MODE 2: Schedule Calendar View */
-          <ScheduleCalendarView recurring={recurring} goals={goals} currency={profile?.currency ?? 'USD'} />
+          <ScheduleCalendarView recurring={recurring} goals={goals} debts={debts} currency={profile?.currency ?? 'USD'} />
         )}
 
         {showAdd ? (
@@ -258,8 +258,9 @@ function getRecurringForDate(recurring: RecurringExpense[], targetDate: Date): R
 function getItemsForDate(
   recurring: RecurringExpense[],
   goals: Goal[],
+  debts: Debt[] | undefined,
   targetDate: Date
-): { rec: RecurringExpense[]; goals: Goal[] } {
+): { rec: RecurringExpense[]; goals: Goal[]; debts: Debt[] } {
   const targetYear = targetDate.getFullYear();
   const targetMonth = targetDate.getMonth();
   const targetDay = targetDate.getDate();
@@ -281,7 +282,19 @@ function getItemsForDate(
     return false;
   });
 
-  return { rec: matchedRec, goals: matchedGoals };
+  const matchedDebts = (debts || []).filter((d) => {
+    if (d.status === 'settled' || !d.due_date) return false;
+    const parts = d.due_date.split('T')[0].split('-');
+    if (parts.length === 3) {
+      const y = parseInt(parts[0]);
+      const m = parseInt(parts[1]) - 1;
+      const d = parseInt(parts[2]);
+      return y === targetYear && m === targetMonth && d === targetDay;
+    }
+    return false;
+  });
+
+  return { rec: matchedRec, goals: matchedGoals, debts: matchedDebts };
 }
 
 function formatFreqLabel(freq: string): string {
@@ -302,10 +315,12 @@ function formatFreqLabel(freq: string): string {
 function ScheduleCalendarView({
   recurring,
   goals,
+  debts = [],
   currency,
 }: {
   recurring: RecurringExpense[];
   goals: Goal[];
+  debts?: Debt[];
   currency: string;
 }) {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -321,29 +336,31 @@ function ScheduleCalendarView({
   const monthName = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   const dayMap = useMemo(() => {
-    const map: Record<number, { rec: RecurringExpense[]; goals: Goal[] }> = {};
+    const map: Record<number, { rec: RecurringExpense[]; goals: Goal[]; debts: Debt[] }> = {};
     for (let d = 1; d <= daysInMonth; d++) {
       const date = new Date(year, month, d);
-      const res = getItemsForDate(recurring, goals, date);
-      if (res.rec.length > 0 || res.goals.length > 0) {
+      const res = getItemsForDate(recurring, goals, debts, date);
+      if (res.rec.length > 0 || res.goals.length > 0 || res.debts.length > 0) {
         map[d] = res;
       }
     }
     return map;
-  }, [recurring, goals, year, month, daysInMonth]);
+  }, [recurring, goals, debts, year, month, daysInMonth]);
 
   const selectedDateObj = new Date(year, month, Math.min(selectedDay, daysInMonth));
-  const selectedData = dayMap[selectedDay] || { rec: [], goals: [] };
+  const selectedData = dayMap[selectedDay] || { rec: [], goals: [], debts: [] };
 
   const showRec = filter === 'all' || filter === 'recurring';
   const showGoals = filter === 'all' || filter === 'goals';
+  const showDebts = filter === 'all' || filter === 'debts';
 
   const selectedRecList = showRec ? selectedData.rec : [];
   const selectedGoalsList = showGoals ? selectedData.goals : [];
-  const totalSelectedCount = selectedRecList.length + selectedGoalsList.length;
+  const selectedDebtsList = showDebts ? selectedData.debts : [];
+  const totalSelectedCount = selectedRecList.length + selectedGoalsList.length + selectedDebtsList.length;
 
   const allMonthEvents = useMemo(() => {
-    const list: { day: number; type: 'recurring' | 'goal'; rec?: RecurringExpense; goal?: Goal }[] = [];
+    const list: { day: number; type: 'recurring' | 'goal' | 'debt'; rec?: RecurringExpense; goal?: Goal; debt?: Debt }[] = [];
     for (let d = 1; d <= daysInMonth; d++) {
       if (dayMap[d]) {
         if (showRec) {
@@ -352,10 +369,13 @@ function ScheduleCalendarView({
         if (showGoals) {
           dayMap[d].goals.forEach((goal) => list.push({ day: d, type: 'goal', goal }));
         }
+        if (showDebts) {
+          dayMap[d].debts.forEach((debt) => list.push({ day: d, type: 'debt', debt }));
+        }
       }
     }
     return list;
-  }, [dayMap, daysInMonth, showRec, showGoals]);
+  }, [dayMap, daysInMonth, showRec, showGoals, showDebts]);
 
   function prevMonth() {
     setCurrentDate(new Date(year, month - 1, 1));
@@ -416,6 +436,14 @@ function ScheduleCalendarView({
         >
           <Text style={[styles.filterPillText, filter === 'goals' && styles.filterPillTextSelected]}>Goals ({goals.length})</Text>
         </Pressable>
+        <Pressable
+          onPress={() => setFilter('debts')}
+          style={[styles.filterPill, filter === 'debts' && styles.filterPillSelected]}
+        >
+          <Text style={[styles.filterPillText, filter === 'debts' && styles.filterPillTextSelected]}>
+            Peer Dues ({debts.filter((d) => d.status !== 'settled' && d.due_date).length})
+          </Text>
+        </Pressable>
       </View>
 
       {/* Weekday Header */}
@@ -438,6 +466,7 @@ function ScheduleCalendarView({
           const cellData = dayMap[d];
           const hasRec = showRec && cellData?.rec && cellData.rec.length > 0;
           const hasGoals = showGoals && cellData?.goals && cellData.goals.length > 0;
+          const hasDebts = showDebts && cellData?.debts && cellData.debts.length > 0;
 
           return (
             <Pressable
@@ -458,7 +487,7 @@ function ScheduleCalendarView({
               >
                 {d}
               </Text>
-              {(hasRec || hasGoals) ? (
+              {(hasRec || hasGoals || hasDebts) ? (
                 <View style={styles.dotContainer}>
                   {hasRec ? (
                     <View
@@ -473,6 +502,14 @@ function ScheduleCalendarView({
                       style={[
                         styles.paymentDot,
                         { backgroundColor: isSelected ? '#FFFFFF' : '#34C759' },
+                      ]}
+                    />
+                  ) : null}
+                  {hasDebts ? (
+                    <View
+                      style={[
+                        styles.paymentDot,
+                        { backgroundColor: isSelected ? '#FFFFFF' : '#FF9500' },
                       ]}
                     />
                   ) : null}
@@ -539,10 +576,54 @@ function ScheduleCalendarView({
                 </View>
               );
             })}
+
+            {/* Peer Debts Dues */}
+            {selectedDebtsList.map((debt) => {
+              const isLent = debt.type === 'lent';
+              const amt = debt.remaining_amount != null ? debt.remaining_amount : debt.amount;
+              return (
+                <View
+                  key={`debt-${debt.id}`}
+                  style={[
+                    styles.paymentCardRow,
+                    { borderColor: isLent ? '#34C75940' : '#FF3B3040', borderWidth: 1 }
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.calCategoryIcon,
+                      { backgroundColor: isLent ? '#34C75920' : '#FF3B3020' }
+                    ]}
+                  >
+                    {isLent ? (
+                      <ArrowDownLeft size={18} color="#34C759" />
+                    ) : (
+                      <ArrowUpRight size={18} color="#FF3B30" />
+                    )}
+                  </View>
+                  <View style={styles.calPaymentInfo}>
+                    <View style={styles.goalHeaderLine}>
+                      <Text style={styles.calPaymentName}>
+                        {isLent ? `Lent to ${debt.person_name}` : `Borrowed from ${debt.person_name}`}
+                      </Text>
+                      <Text style={[styles.goalBadgeText, { color: isLent ? '#34C759' : '#FF3B30' }]}>
+                        {isLent ? '📥 Collect Due' : '📤 Repay Due'}
+                      </Text>
+                    </View>
+                    <Text style={styles.calPaymentMeta}>
+                      {debt.notes || (isLent ? 'Expected collection deadline' : 'Repayment deadline')}
+                    </Text>
+                  </View>
+                  <Text style={[styles.calPaymentAmount, { color: isLent ? '#34C759' : '#FF3B30' }]}>
+                    {isLent ? '+' : '-'}{formatMoney(amt, currency)}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         ) : (
           <View style={styles.emptyDayBox}>
-            <Text style={styles.noPaymentsText}>No recurring payments or goal targets on this date.</Text>
+            <Text style={styles.noPaymentsText}>No payments, goals, or peer dues on this date.</Text>
           </View>
         )}
 
@@ -553,7 +634,7 @@ function ScheduleCalendarView({
               All Events in {currentDate.toLocaleDateString('en-US', { month: 'long' })} ({allMonthEvents.length})
             </Text>
             <View style={styles.paymentsList}>
-              {allMonthEvents.map(({ day, type, rec, goal }, i) => {
+              {allMonthEvents.map(({ day, type, rec, goal, debt }, i) => {
                 if (type === 'recurring' && rec) {
                   const Icon = rec.category ? getCategoryIcon(rec.category.icon) : CalendarIcon;
                   return (
@@ -590,6 +671,33 @@ function ScheduleCalendarView({
                       </View>
                       <Text style={[styles.calPaymentAmount, { color: goal.color || '#34C759' }]}>
                         {formatMoney(goal.target_amount, currency)}
+                      </Text>
+                    </View>
+                  );
+                }
+
+                if (type === 'debt' && debt) {
+                  const isLent = debt.type === 'lent';
+                  const amt = debt.remaining_amount != null ? debt.remaining_amount : debt.amount;
+                  return (
+                    <View key={`month-debt-${debt.id}-${day}-${i}`} style={[styles.monthSummaryRow, { backgroundColor: isLent ? '#F4FBF6' : '#FFF9F9' }]}>
+                      <View style={[styles.dateBadge, { backgroundColor: (isLent ? '#34C759' : '#FF3B30') + '20' }]}>
+                        <Text style={[styles.dateBadgeDay, { color: isLent ? '#34C759' : '#FF3B30' }]}>{day}</Text>
+                        <Text style={[styles.dateBadgeMonth, { color: isLent ? '#34C759' : '#FF3B30' }]}>{currentDate.toLocaleDateString('en-US', { month: 'short' })}</Text>
+                      </View>
+                      <View style={[styles.calCategoryIcon, { backgroundColor: (isLent ? '#34C759' : '#FF3B30') + '20' }]}>
+                        {isLent ? <ArrowDownLeft size={16} color="#34C759" /> : <ArrowUpRight size={16} color="#FF3B30" />}
+                      </View>
+                      <View style={styles.calPaymentInfo}>
+                        <Text style={styles.calPaymentName}>
+                          {isLent ? `Lent to ${debt.person_name}` : `Borrowed from ${debt.person_name}`}
+                        </Text>
+                        <Text style={styles.calPaymentMeta}>
+                          {isLent ? 'Peer Due (Collection)' : 'Peer Due (Repayment)'}
+                        </Text>
+                      </View>
+                      <Text style={[styles.calPaymentAmount, { color: isLent ? '#34C759' : '#FF3B30' }]}>
+                        {isLent ? '+' : '-'}{formatMoney(amt, currency)}
                       </Text>
                     </View>
                   );

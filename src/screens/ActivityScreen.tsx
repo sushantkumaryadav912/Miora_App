@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { Search, Receipt, Trash2 } from 'lucide-react-native';
+import { Search, Receipt, Trash2, ArrowDownLeft, Users, Wallet } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { formatMoney } from '@/lib/currencies';
@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { ActivitySkeleton } from '@/components/skeletons/ActivitySkeleton';
 import type { Transaction } from '@/types';
 
-type FilterType = 'all' | 'expense' | 'income';
+type FilterType = 'all' | 'expense' | 'income' | 'split' | 'peer';
 
 export function ActivityScreen() {
   const { profile, user } = useAuth();
@@ -24,7 +24,17 @@ export function ActivityScreen() {
 
   const filtered = useMemo(() => {
     let result = transactions;
-    if (filter !== 'all') result = result.filter((t) => t.type === filter);
+    if (filter === 'expense') result = result.filter((t) => t.type === 'expense');
+    if (filter === 'income') result = result.filter((t) => t.type === 'income');
+    if (filter === 'split') result = result.filter((t) => t.is_split);
+    if (filter === 'peer') {
+      result = result.filter((t) =>
+        t.merchant?.toLowerCase().startsWith('lent to') ||
+        t.merchant?.toLowerCase().startsWith('borrowed from') ||
+        t.description?.toLowerCase().includes('peer') ||
+        t.notes?.toLowerCase().includes('split bill')
+      );
+    }
     if (activeCategory) result = result.filter((t) => t.category_id === activeCategory);
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -79,6 +89,8 @@ export function ActivityScreen() {
           <FilterPill active={filter === 'all'} onClick={() => setFilter('all')}>All</FilterPill>
           <FilterPill active={filter === 'expense'} onClick={() => setFilter('expense')}>Expenses</FilterPill>
           <FilterPill active={filter === 'income'} onClick={() => setFilter('income')}>Income</FilterPill>
+          <FilterPill active={filter === 'split'} onClick={() => setFilter('split')}>Split Bills</FilterPill>
+          <FilterPill active={filter === 'peer'} onClick={() => setFilter('peer')}>Lend / Borrow</FilterPill>
           {categories.map((cat) => (
             <FilterPill
               key={cat.id}
@@ -103,15 +115,26 @@ export function ActivityScreen() {
                 <Text style={styles.dateLabel}>{dateLabel}</Text>
                 <Card padding="none">
                   {items.map((txn, i) => {
-                    const Icon = txn.category ? getCategoryIcon(txn.category.icon) : Receipt;
                     const isIncome = txn.type === 'income';
+                    const isLent = txn.merchant?.toLowerCase().startsWith('lent to');
+                    const isBorrowed = txn.merchant?.toLowerCase().startsWith('borrowed from');
+                    const Icon = txn.category
+                      ? getCategoryIcon(txn.category.icon)
+                      : isIncome
+                      ? ArrowDownLeft
+                      : txn.is_split
+                      ? Users
+                      : isLent || isBorrowed
+                      ? Wallet
+                      : Receipt;
+                    const iconColor = txn.category?.color || (isIncome ? '#34C759' : txn.is_split ? '#5856D6' : isLent ? '#34C759' : isBorrowed ? '#FF3B30' : '#007AFF');
                     return (
                       <View key={txn.id} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
-                        <View style={[styles.txnIconCircle, { backgroundColor: (txn.category?.color || '#007AFF') + '20' }]}>
-                          <Icon size={18} color={txn.category?.color || '#007AFF'} />
+                        <View style={[styles.txnIconCircle, { backgroundColor: iconColor + '20' }]}>
+                          <Icon size={18} color={iconColor} />
                         </View>
                         <View style={styles.txnDetails}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <Text style={styles.txnTitle} numberOfLines={1}>
                               {txn.merchant || txn.description || (isIncome ? 'Income' : 'Expense')}
                             </Text>
@@ -120,14 +143,29 @@ export function ActivityScreen() {
                                 <Text style={styles.splitBadgeText}>Split</Text>
                               </View>
                             ) : null}
+                            {isLent ? (
+                              <View style={styles.lentBadge}>
+                                <Text style={styles.lentBadgeText}>Lent</Text>
+                              </View>
+                            ) : null}
+                            {isBorrowed ? (
+                              <View style={styles.borrowedBadge}>
+                                <Text style={styles.borrowedBadgeText}>Borrowed</Text>
+                              </View>
+                            ) : null}
                           </View>
                           <Text style={styles.txnMeta}>
                             {txn.is_split && txn.user_share != null
                               ? `Your share: ${formatMoney(txn.user_share, profile?.currency ?? 'USD')} • `
                               : ''}
-                            {txn.category?.name ?? (isIncome ? 'Income' : 'General')}
+                            {txn.category?.name ?? (isIncome ? 'Income' : isLent || isBorrowed ? 'Peer Debt' : 'General')}
                             {txn.payment_method ? ` • ${txn.payment_method.toUpperCase()}` : ''}
                           </Text>
+                          {txn.split_shares && txn.split_shares.length > 0 ? (
+                            <Text style={styles.splitFriendsText} numberOfLines={1}>
+                              👥 Split with: {txn.split_shares.map((s) => `${s.person_name} (${formatMoney(s.amount, profile?.currency ?? 'USD')})`).join(', ')}
+                            </Text>
+                          ) : null}
                         </View>
                         <View style={styles.txnRight}>
                           <Text style={[styles.txnAmount, isIncome && styles.incomeText]}>
@@ -293,5 +331,37 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: '#5856D6',
+  },
+  lentBadge: {
+    backgroundColor: '#E7F9ED',
+    borderWidth: 1,
+    borderColor: '#C3EED0',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  lentBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#34C759',
+  },
+  borrowedBadge: {
+    backgroundColor: '#FFECEB',
+    borderWidth: 1,
+    borderColor: '#FFD3D0',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  borrowedBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FF3B30',
+  },
+  splitFriendsText: {
+    fontSize: 11,
+    color: '#5856D6',
+    marginTop: 2,
+    fontWeight: '500',
   },
 });

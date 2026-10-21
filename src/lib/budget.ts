@@ -1,4 +1,4 @@
-import type { Transaction, RecurringExpense, Profile, Category, BudgetSummary, CategorySpending } from '@/types';
+import type { Transaction, RecurringExpense, Profile, Category, BudgetSummary, CategorySpending, Debt } from '@/types';
 import { getDaysRemainingInMonth } from './format';
 
 export function isCurrentMonth(dateStr: string): boolean {
@@ -76,9 +76,48 @@ export function calculateRolloverSurplus(
 export function calculateBudgetSummary(
   profile: Profile,
   recurring: RecurringExpense[],
-  transactions: Transaction[]
+  transactions: Transaction[],
+  debts?: Debt[]
 ): BudgetSummary {
-  const monthlyTotal = profile.monthly_amount || 0;
+  // Current real-time liquid cash balance:
+  // Starts with initial balance set by user, plus all income received minus all personal expenses spent
+  const initialBalance = profile.current_balance ?? 0;
+  const allTimeIncome = transactions
+    .filter((t) => t.type === 'income')
+    .reduce((sum, t) => sum + (t.amount || 0), 0);
+  const allTimeExpense = transactions
+    .filter((t) => t.type === 'expense')
+    .reduce((sum, t) => {
+      const amt = (t.is_split && typeof t.user_share === 'number') ? t.user_share : (t.amount || 0);
+      return sum + amt;
+    }, 0);
+  const currentBalance = initialBalance + allTimeIncome - allTimeExpense;
+
+  // Salary Schedule & Payday timing
+  const now = new Date();
+  const currentDay = now.getDate();
+  const salaryDay = profile.salary_day ?? 1;
+  const salaryAmount = profile.monthly_amount || 0;
+
+  // Check if salary for the current month has already arrived
+  const hasExplicitSalaryTxn = transactions.some(
+    (t) =>
+      t.type === 'income' &&
+      isCurrentMonth(t.date) &&
+      (t.description?.toLowerCase().includes('salary') ||
+        t.merchant?.toLowerCase().includes('salary') ||
+        (salaryAmount > 0 && t.amount >= salaryAmount * 0.8))
+  );
+
+  const isSalaryCredited = currentDay >= salaryDay || hasExplicitSalaryTxn;
+  const daysUntilSalary = isSalaryCredited ? 0 : Math.max(0, salaryDay - currentDay);
+
+  // Extra income logged this month (from QuickSpend Income)
+  const extraIncome = transactions
+    .filter((t) => t.type === 'income' && isCurrentMonth(t.date))
+    .reduce((sum, t) => sum + (t.amount || 0), 0);
+
+  const monthlyTotal = salaryAmount + extraIncome;
   const protectedMoney = (profile.savings_amount || 0) + (profile.emergency_monthly || 0);
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -101,15 +140,47 @@ export function calculateBudgetSummary(
       return sum + monthlyEquivalent;
     }, 0);
 
+  // If a transaction is split, count user's net share rather than the gross bill
   const spent = transactions
     .filter((t) => t.type === 'expense' && isCurrentMonth(t.date))
-    .reduce((sum, t) => sum + (t.amount || 0), 0);
+    .reduce((sum, t) => {
+      const amt = (t.is_split && typeof t.user_share === 'number') ? t.user_share : (t.amount || 0);
+      return sum + amt;
+    }, 0);
 
   const rolloverAmount = calculateRolloverSurplus(profile, recurring, transactions);
 
-  const safeToSpend = monthlyTotal + rolloverAmount - protectedMoney - committedMoney - spent;
+  // When salary is credited, safeToSpend reflects the full month's planned model.
+  // When salary is NOT yet credited, the user is living on their actual liquid cash (currentBalance).
+  let safeToSpend: number;
+  let dailySafeBeforeSalary: number | undefined;
+
+  if (isSalaryCredited) {
+    safeToSpend = monthlyTotal + rolloverAmount - protectedMoney - committedMoney - spent;
+  } else {
+    // Available liquid cash in hand
+    safeToSpend = Math.max(0, currentBalance);
+    if (daysUntilSalary > 0) {
+      dailySafeBeforeSalary = safeToSpend / daysUntilSalary;
+    }
+  }
+
   const daysRemaining = getDaysRemainingInMonth();
-  const dailySafeSpending = daysRemaining > 0 ? safeToSpend / daysRemaining : 0;
+  const dailySafeSpending = (!isSalaryCredited && daysUntilSalary > 0 && dailySafeBeforeSalary !== undefined)
+    ? dailySafeBeforeSalary
+    : (daysRemaining > 0 ? safeToSpend / daysRemaining : 0);
+
+  let netDebtsReceivable = 0;
+  let netDebtsPayable = 0;
+  if (debts) {
+    debts.forEach((d) => {
+      if (d.status !== 'settled') {
+        const val = d.remaining_amount != null ? d.remaining_amount : d.amount;
+        if (d.type === 'lent') netDebtsReceivable += val;
+        if (d.type === 'borrowed') netDebtsPayable += val;
+      }
+    });
+  }
 
   return {
     monthlyTotal,
@@ -120,6 +191,15 @@ export function calculateBudgetSummary(
     dailySafeSpending: dailySafeSpending > 0 ? dailySafeSpending : 0,
     daysRemaining,
     rolloverAmount,
+    netDebtsReceivable,
+    netDebtsPayable,
+    extraIncome: extraIncome > 0 ? extraIncome : undefined,
+    currentBalance,
+    salaryDay,
+    isSalaryCredited,
+    daysUntilSalary,
+    salaryAmount,
+    dailySafeBeforeSalary,
   };
 }
 
@@ -131,7 +211,10 @@ export function calculateCategorySpending(
     .map((category) => {
       const spent = transactions
         .filter((t) => t.category_id === category.id && t.type === 'expense' && isCurrentMonth(t.date))
-        .reduce((sum, t) => sum + (t.amount || 0), 0);
+        .reduce((sum, t) => {
+          const amt = (t.is_split && typeof t.user_share === 'number') ? t.user_share : (t.amount || 0);
+          return sum + amt;
+        }, 0);
       const limit = category.budget_limit || 0;
       const percentage = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0;
       const remaining = Math.max(0, limit - spent);

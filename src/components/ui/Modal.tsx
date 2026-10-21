@@ -25,7 +25,7 @@ export function Modal({ open, onClose, title, children, footer, heightPercent }:
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
@@ -78,6 +78,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     maxHeight: '90%',
     width: '100%',
+    maxWidth: 540,
+    alignSelf: 'center',
     borderWidth: 1,
     borderColor: '#E5E5EA',
     shadowColor: '#000000',
@@ -116,7 +118,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F2F2F7',
   },
   body: {
-    flexShrink: 1,
+    flex: 1,
   },
   bodyContent: {
     paddingHorizontal: 20,

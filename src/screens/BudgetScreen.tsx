@@ -74,8 +74,8 @@ export function BudgetScreen() {
   const [showDebts, setShowDebts] = useState(false);
 
   const summary = useMemo(
-    () => (profile ? calculateBudgetSummary(profile, recurring, transactions) : null),
-    [profile, recurring, transactions]
+    () => (profile ? calculateBudgetSummary(profile, recurring, transactions, debts) : null),
+    [profile, recurring, transactions, debts]
   );
 
   const categorySpending = useMemo(
@@ -93,8 +93,8 @@ export function BudgetScreen() {
 
   // Debts aggregate
   const activeDebts = debts.filter((d) => d.status !== 'settled');
-  const lentTotal = activeDebts.filter((d) => d.type === 'lent').reduce((s, d) => s + d.amount, 0);
-  const borrowedTotal = activeDebts.filter((d) => d.type === 'borrowed').reduce((s, d) => s + d.amount, 0);
+  const lentTotal = activeDebts.filter((d) => d.type === 'lent').reduce((s, d) => s + (d.remaining_amount != null ? d.remaining_amount : d.amount), 0);
+  const borrowedTotal = activeDebts.filter((d) => d.type === 'borrowed').reduce((s, d) => s + (d.remaining_amount != null ? d.remaining_amount : d.amount), 0);
 
   return (
     <View style={styles.container}>
@@ -109,9 +109,41 @@ export function BudgetScreen() {
         {/* Overview */}
         {summary && profile ? (
           <Card padding="lg" style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Monthly breakdown</Text>
+            <View style={styles.summaryHeaderRow}>
+              <Text style={styles.summaryTitle}>Monthly breakdown</Text>
+              {!summary.isSalaryCredited ? (
+                <View style={styles.salaryPendingBadge}>
+                  <Text style={styles.salaryPendingBadgeText}>
+                    Salary in {summary.daysUntilSalary}d
+                  </Text>
+                </View>
+              ) : null}
+            </View>
             <View style={styles.rowsContainer}>
-              <BudgetRow label="Monthly income" value={formatMoney(summary.monthlyTotal, profile.currency)} />
+              <BudgetRow
+                label="Current balance (in hand/bank)"
+                value={formatMoney(summary.currentBalance, profile.currency)}
+                bold
+                color="#007AFF"
+              />
+              <BudgetRow
+                label="Monthly salary"
+                subLabel={
+                  summary.isSalaryCredited
+                    ? 'Credited for current cycle'
+                    : `Pending · arrives ${summary.salaryDay === 1 ? '1st' : `${summary.salaryDay}th`} of month`
+                }
+                value={formatMoney(summary.salaryAmount, profile.currency)}
+                color={summary.isSalaryCredited ? '#34C759' : '#FF9500'}
+              />
+              {summary.extraIncome && summary.extraIncome > 0 ? (
+                <BudgetRow
+                  label="Extra income logged"
+                  value={`+${formatMoney(summary.extraIncome, profile.currency)}`}
+                  color="#34C759"
+                  bold
+                />
+              ) : null}
               {summary.rolloverAmount && summary.rolloverAmount > 0 ? (
                 <BudgetRow
                   label="Rollover from last month"
@@ -124,7 +156,17 @@ export function BudgetScreen() {
               <BudgetRow label="Committed (recurring & EMIs)" value={formatMoney(summary.committedMoney, profile.currency)} color="#FF9500" />
               <BudgetRow label="Spent this month" value={formatMoney(summary.spent, profile.currency)} color="#FF3B30" />
               <View style={styles.divider} />
-              <BudgetRow label="Safe to spend" value={formatMoney(summary.safeToSpend, profile.currency)} bold color="#007AFF" />
+              <BudgetRow
+                label={summary.isSalaryCredited ? 'Safe to spend' : 'Safe to spend (Pre-salary)'}
+                subLabel={
+                  !summary.isSalaryCredited
+                    ? `${formatMoney(Math.round(summary.dailySafeSpending), profile.currency)}/day until salary arrives`
+                    : `${formatMoney(Math.round(summary.dailySafeSpending), profile.currency)}/day for remaining month`
+                }
+                value={formatMoney(summary.safeToSpend, profile.currency)}
+                bold
+                color="#007AFF"
+              />
             </View>
           </Card>
         ) : null}
@@ -279,10 +321,25 @@ export function BudgetScreen() {
   );
 }
 
-function BudgetRow({ label, value, color, bold }: { label: string; value: string; color?: string; bold?: boolean }) {
+function BudgetRow({
+  label,
+  value,
+  color,
+  bold,
+  subLabel,
+}: {
+  label: string;
+  value: string;
+  color?: string;
+  bold?: boolean;
+  subLabel?: string;
+}) {
   return (
     <View style={styles.budgetRow}>
-      <Text style={[styles.budgetRowLabel, bold && styles.boldLabel]}>{label}</Text>
+      <View style={{ flex: 1, paddingRight: 8 }}>
+        <Text style={[styles.budgetRowLabel, bold && styles.boldLabel]}>{label}</Text>
+        {subLabel ? <Text style={styles.budgetRowSubLabel}>{subLabel}</Text> : null}
+      </View>
       <Text style={[styles.budgetRowValue, bold && styles.boldValue, !!color && { color }]}>{value}</Text>
     </View>
   );
@@ -720,7 +777,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#1C1C1E',
+  },
+  summaryHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 12,
+  },
+  salaryPendingBadge: {
+    backgroundColor: '#FFF3E0',
+    borderColor: '#FFE0B2',
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  salaryPendingBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FF9500',
   },
   rowsContainer: {
     gap: 8,
@@ -734,6 +809,11 @@ const styles = StyleSheet.create({
   budgetRowLabel: {
     fontSize: 14,
     color: '#6E6E73',
+  },
+  budgetRowSubLabel: {
+    fontSize: 11,
+    color: '#8E8E93',
+    marginTop: 1,
   },
   budgetRowValue: {
     fontSize: 14,
