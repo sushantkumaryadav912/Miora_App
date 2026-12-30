@@ -459,9 +459,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: Platform.OS === 'ios' ? 12 : 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'transparent',
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5EA',
+    borderBottomColor: 'rgba(15, 23, 42, 0.06)',
   },
   backButton: {
     flexDirection: 'row',

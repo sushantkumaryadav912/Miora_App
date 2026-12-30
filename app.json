@@ -27,9 +27,15 @@
         {
           "action": "VIEW",
           "data": [
-            { "scheme": "miora" },
-            { "scheme": "com.miora.app" },
-            { "scheme": "com.googleusercontent.apps.709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd" }
+            {
+              "scheme": "miora"
+            },
+            {
+              "scheme": "com.miora.app"
+            },
+            {
+              "scheme": "com.googleusercontent.apps.709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd"
+            }
           ],
           "category": [
             "BROWSABLE",
@@ -43,7 +49,9 @@
       "icon": "./public/icon.png"
     },
     "plugins": [
-      "expo-dev-client"
+      "expo-dev-client",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "web": {
       "bundler": "metro",

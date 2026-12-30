@@ -6,11 +6,12 @@ import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { db, userCollection } from '@/lib/firebase';
-import { formatMoney } from '@/lib/currencies';
+import { formatMoney, CURRENCIES } from '@/lib/currencies';
 import { getInitials } from '@/lib/format';
 import { getCategoryIcon, CATEGORY_ICONS, CATEGORY_COLORS } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { SlideToConfirm } from '@/components/SlideToConfirm';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { AnalysisScreen } from '@/screens/AnalysisScreen';
@@ -52,7 +53,27 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
 
   // Financial model editing states
   const [editingMoney, setEditingMoney] = useState(false);
-  const [currentBalance, setCurrentBalance] = useState(String(profile?.current_balance ?? ''));
+  const [cashBalance, setCashBalance] = useState(String(profile?.cash_balance ?? ''));
+  const [bankUpiBalance, setBankUpiBalance] = useState(
+    String(
+      typeof profile?.bank_upi_balance === 'number'
+        ? profile.bank_upi_balance
+        : typeof profile?.cash_balance === 'number'
+        ? ''
+        : profile?.current_balance ?? ''
+    )
+  );
+  const [wallets, setWallets] = useState<{ id: string; name: string; balance: string; currency: string }[]>(
+    (profile?.wallet_balances ?? []).map((w) => ({
+      id: w.id,
+      name: w.name,
+      balance: String(w.balance ?? 0),
+      currency: w.currency || profile?.currency || 'INR',
+    }))
+  );
+  const [creditCardLimit, setCreditCardLimit] = useState(String(profile?.credit_card_limit ?? ''));
+  const [creditCardCapPercent, setCreditCardCapPercent] = useState(String(profile?.credit_card_cap_percent ?? 30));
+  const [creditCardUsed, setCreditCardUsed] = useState(String(profile?.credit_card_used ?? ''));
   const [monthlyAmount, setMonthlyAmount] = useState(String(profile?.monthly_amount ?? ''));
   const [salaryDay, setSalaryDay] = useState(String(profile?.salary_day ?? '1'));
   const [savingsAmount, setSavingsAmount] = useState(String(profile?.savings_amount ?? ''));
@@ -145,9 +166,32 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
     setSavingMoney(true);
     try {
       const seedAmt = parseFloat(initialRolloverAmount) || 0;
+      const parsedCash = parseFloat(cashBalance) || 0;
+      const parsedBankUpi = parseFloat(bankUpiBalance) || 0;
+      const parsedWallets = wallets
+        .filter((w) => w.name.trim())
+        .map((w) => ({
+          id: w.id,
+          name: w.name.trim(),
+          balance: parseFloat(w.balance) || 0,
+          currency: w.currency || profile?.currency || 'INR',
+        }));
+      const primaryCurrency = profile?.currency || 'INR';
+      const totalLiquid =
+        parsedCash +
+        parsedBankUpi +
+        parsedWallets
+          .filter((w) => w.currency === primaryCurrency)
+          .reduce((s, w) => s + w.balance, 0);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const updates: Record<string, any> = {
-        current_balance: parseFloat(currentBalance) || 0,
+        current_balance: totalLiquid,
+        cash_balance: parsedCash,
+        bank_upi_balance: parsedBankUpi,
+        wallet_balances: parsedWallets,
+        credit_card_limit: Math.max(0, parseFloat(creditCardLimit) || 0),
+        credit_card_cap_percent: Math.min(100, Math.max(1, parseFloat(creditCardCapPercent) || 30)),
+        credit_card_used: Math.max(0, parseFloat(creditCardUsed) || 0),
         monthly_amount: parseFloat(monthlyAmount) || 0,
         salary_day: Math.min(31, Math.max(1, parseInt(salaryDay) || 1)),
         savings_amount: parseFloat(savingsAmount) || 0,
@@ -386,7 +430,37 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Financial Model</Text>
           <Card padding="none">
-            <Row icon={<Wallet size={18} color="#007AFF" />} label="Current balance" value={formatMoney(profile.current_balance ?? 0, profile.currency)} />
+            <Row icon={<Wallet size={18} color="#34C759" />} label="Cash in hand" value={formatMoney(profile.cash_balance ?? 0, profile.currency)} />
+            <Row
+              icon={<Wallet size={18} color="#007AFF" />}
+              label="Bank & UPI"
+              value={formatMoney(
+                typeof profile.bank_upi_balance === 'number'
+                  ? profile.bank_upi_balance
+                  : typeof profile.cash_balance === 'number'
+                  ? 0
+                  : profile.current_balance ?? 0,
+                profile.currency
+              )}
+            />
+            {(profile.wallet_balances ?? []).map((w) => {
+              const wCurrency = w.currency || profile.currency;
+              return (
+                <Row
+                  key={w.id}
+                  icon={<Wallet size={18} color="#FF9500" />}
+                  label={wCurrency !== profile.currency ? `${w.name} (${wCurrency})` : w.name}
+                  value={formatMoney(w.balance ?? 0, wCurrency)}
+                />
+              );
+            })}
+            {(profile.credit_card_limit ?? 0) > 0 ? (
+              <Row
+                icon={<Shield size={18} color="#5856D6" />}
+                label="Credit card limit"
+                value={`${formatMoney(profile.credit_card_limit ?? 0, profile.currency)} (${profile.credit_card_cap_percent ?? 30}% cap)`}
+              />
+            ) : null}
             <Row icon={<Wallet size={18} color="#34C759" />} label="Monthly salary" value={formatMoney(profile.monthly_amount, profile.currency)} />
             <Row
               icon={<Calendar size={18} color="#FF9500" />}
@@ -562,17 +636,16 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                 <Text style={styles.deleteErrorText}>{deleteError}</Text>
               ) : null}
 
-              <Button
-                fullWidth
-                variant="danger"
-                onPress={handleDeleteAccount}
+              <SlideToConfirm
+                label={
+                  requiresRecentLogin
+                    ? 'Slide to verify & delete'
+                    : 'Slide to delete account'
+                }
+                onConfirm={handleDeleteAccount}
                 loading={deletingAccount}
                 disabled={deletingAccount || !isDeleteConfirmed || (requiresRecentLogin && !deletePassword.trim())}
-              >
-                {requiresRecentLogin
-                  ? 'Verify Password & Delete Account'
-                  : 'Permanently Delete My Account'}
-              </Button>
+              />
 
               {requiresRecentLogin ? (
                 <Button
@@ -636,12 +709,136 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           <Modal open onClose={() => setEditingMoney(false)} title="Edit Financial Model">
             <View style={styles.modalForm}>
               <Input
-                label={`Current balance in hand / bank (${profile.currency})`}
+                label={`Cash in hand (${profile.currency})`}
                 keyboardType="numeric"
-                value={currentBalance}
-                onChangeText={setCurrentBalance}
-                hint="Actual liquid money currently with you in bank and cash"
+                value={cashBalance}
+                onChangeText={setCashBalance}
+                hint="Physical cash balance"
               />
+              <Input
+                label={`Bank & UPI balance (${profile.currency})`}
+                keyboardType="numeric"
+                value={bankUpiBalance}
+                onChangeText={setBankUpiBalance}
+                hint="Combined bucket — UPI deducts from bank"
+              />
+
+              <Text style={[styles.toggleTitle, { marginTop: 4 }]}>App Wallets & Foreign Accounts</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {['Paytm Wallet', 'Amazon Pay', 'PhonePe Wallet'].map((preset) => (
+                  <Pressable
+                    key={preset}
+                    onPress={() => {
+                      if (wallets.some((w) => w.name.toLowerCase() === preset.toLowerCase())) return;
+                      setWallets((prev) => [...prev, { id: `${Date.now()}-${preset}`, name: preset, balance: '', currency: profile.currency }]);
+                    }}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: '#EAF3FF',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: '#007AFF' }}>+ {preset}</Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={() =>
+                    setWallets((prev) => [
+                      ...prev,
+                      { id: `${Date.now()}-custom`, name: '', balance: '', currency: profile.currency },
+                    ])
+                  }
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: '#007AFF',
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>+ Custom Wallet</Text>
+                </Pressable>
+              </View>
+              {wallets.map((w) => {
+                const cycleCurrency = () => {
+                  const idx = CURRENCIES.findIndex((c) => c.code === w.currency);
+                  const next = CURRENCIES[(idx + 1) % CURRENCIES.length].code;
+                  setWallets((prev) => prev.map((item) => (item.id === w.id ? { ...item, currency: next } : item)));
+                };
+                return (
+                  <View key={w.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <View style={{ flex: 1.4 }}>
+                      <Input
+                        placeholder="Wallet / bank name"
+                        value={w.name}
+                        onChangeText={(txt) =>
+                          setWallets((prev) => prev.map((item) => (item.id === w.id ? { ...item, name: txt } : item)))
+                        }
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Input
+                        placeholder="0"
+                        keyboardType="numeric"
+                        value={w.balance}
+                        onChangeText={(txt) =>
+                          setWallets((prev) => prev.map((item) => (item.id === w.id ? { ...item, balance: txt } : item)))
+                        }
+                      />
+                    </View>
+                    <Pressable
+                      onPress={cycleCurrency}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        backgroundColor: w.currency !== profile.currency ? '#FFF3E0' : '#F2F2F7',
+                        borderWidth: 1,
+                        borderColor: w.currency !== profile.currency ? '#FF9500' : '#E5E5EA',
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: w.currency !== profile.currency ? '#C77000' : '#1C1C1E' }}>
+                        {w.currency}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setWallets((prev) => prev.filter((item) => item.id !== w.id))}
+                      style={{ padding: 4 }}
+                    >
+                      <Text style={{ color: '#FF3B30', fontWeight: '700', fontSize: 15 }}>×</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+
+              <Text style={[styles.toggleTitle, { marginTop: 4 }]}>Credit Card</Text>
+              <Input
+                label={`Total limit (${profile.currency})`}
+                keyboardType="numeric"
+                value={creditCardLimit}
+                onChangeText={setCreditCardLimit}
+                placeholder="e.g. 2000"
+              />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Input
+                    label="Safe cap (%)"
+                    keyboardType="numeric"
+                    value={creditCardCapPercent}
+                    onChangeText={setCreditCardCapPercent}
+                    placeholder="30"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Input
+                    label={`Starting used (${profile.currency})`}
+                    keyboardType="numeric"
+                    value={creditCardUsed}
+                    onChangeText={setCreditCardUsed}
+                    placeholder="0"
+                  />
+                </View>
+              </View>
               <Input
                 label={`Monthly salary / main income (${profile.currency})`}
                 keyboardType="numeric"
@@ -1263,9 +1460,9 @@ const legalStyles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5EA',
+    borderBottomColor: 'rgba(15, 23, 42, 0.06)',
   },
   backBtn: {
     flexDirection: 'row',

@@ -1,9 +1,10 @@
 import { useMemo, useState, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, Platform, StyleSheet, type ViewStyle } from 'react-native';
-import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users, Flame, AlertTriangle, FileText } from 'lucide-react-native';
+import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users, Flame, AlertTriangle, FileText, Banknote, Landmark, CreditCard, Wallet } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { calculateBudgetSummary, calculateCategorySpending, calculateDailyHistory } from '@/lib/budget';
+import { calculateAccountBalances } from '@/lib/accounts';
 import { buildDailyReport, buildNightlyNotificationContent } from '@/lib/report';
 import { generateSmartNudges } from '@/lib/nudges';
 import { scheduleNightlyBehaviorReport } from '@/lib/notifications';
@@ -22,10 +23,16 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const { profile } = useAuth();
   const { transactions, recurring, categories, debts, loading } = useWorkspaceData();
   const [reportOpen, setReportOpen] = useState(false);
+  const [showCardDetails, setShowCardDetails] = useState(false);
 
   const summary = useMemo(
     () => (profile ? calculateBudgetSummary(profile, recurring, transactions, debts) : null),
     [profile, recurring, transactions, debts]
+  );
+
+  const accountBalances = useMemo(
+    () => (profile ? calculateAccountBalances(profile, transactions, categories) : null),
+    [profile, transactions, categories]
   );
 
   const dailyHistory = useMemo(
@@ -298,6 +305,162 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </Card>
         ) : null}
 
+        {/* Accounts & Balance Breakdown */}
+        {accountBalances ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Accounts & Balances</Text>
+              <Pressable onPress={() => onNavigate('profile')} style={styles.viewAllBtn}>
+                <Text style={styles.viewAllText}>Manage</Text>
+                <ChevronRight size={14} color="#007AFF" />
+              </Pressable>
+            </View>
+
+            <Card padding="none">
+              <View style={styles.txnRow}>
+                <View style={[styles.txnIconCircle, { backgroundColor: '#E7F9ED' }]}>
+                  <Banknote size={18} color="#34C759" />
+                </View>
+                <View style={styles.txnDetails}>
+                  <Text style={styles.txnTitle}>Cash in hand</Text>
+                  <Text style={styles.txnMeta}>Physical cash balance</Text>
+                </View>
+                <Text style={styles.txnAmount}>
+                  {formatMoney(accountBalances.cash, profile.currency)}
+                </Text>
+              </View>
+
+              <View style={[styles.txnRow, styles.txnBorder]}>
+                <View style={[styles.txnIconCircle, { backgroundColor: '#EAF3FF' }]}>
+                  <Landmark size={18} color="#007AFF" />
+                </View>
+                <View style={styles.txnDetails}>
+                  <Text style={styles.txnTitle}>Bank & UPI</Text>
+                  <Text style={styles.txnMeta}>Combined — UPI deducts from bank</Text>
+                </View>
+                <Text style={styles.txnAmount}>
+                  {formatMoney(accountBalances.bankUpi, profile.currency)}
+                </Text>
+              </View>
+
+              {accountBalances.wallets.map((w) => (
+                <View key={w.id} style={[styles.txnRow, styles.txnBorder]}>
+                  <View style={[styles.txnIconCircle, { backgroundColor: '#FFF3E0' }]}>
+                    <Wallet size={18} color="#FF9500" />
+                  </View>
+                  <View style={styles.txnDetails}>
+                    <Text style={styles.txnTitle} numberOfLines={1}>{w.name}</Text>
+                    <Text style={styles.txnMeta}>
+                      {w.isForeignCurrency ? `Foreign account · ${w.currency}` : 'App wallet balance'}
+                    </Text>
+                  </View>
+                  <Text style={styles.txnAmount}>
+                    {formatMoney(w.currentBalance, w.currency)}
+                  </Text>
+                </View>
+              ))}
+            </Card>
+
+            {accountBalances.creditCard.limit > 0 ? (
+              <Card
+                padding="md"
+                onPress={() => setShowCardDetails((v) => !v)}
+                style={accountBalances.creditCard.isOverSafeCap ? styles.todayCardOver : undefined}
+              >
+                <View style={styles.progressHeader}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    <View style={[styles.txnIconCircle, { backgroundColor: accountBalances.creditCard.isOverSafeCap ? '#FFECEB' : '#F5F5FF' }]}>
+                      <CreditCard size={18} color={accountBalances.creditCard.isOverSafeCap ? '#FF3B30' : '#5856D6'} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.categoryName}>Credit Card Usage</Text>
+                      <Text style={styles.txnMeta}>
+                        {formatMoney(accountBalances.creditCard.used, profile.currency)} of {formatMoney(accountBalances.creditCard.limit, profile.currency)} limit
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[
+                    styles.txnAmount,
+                    accountBalances.creditCard.isOverSafeCap && { color: '#D93025' },
+                  ]}>
+                    {Math.round(accountBalances.creditCard.percentUsed)}%
+                  </Text>
+                </View>
+
+                <View style={[styles.catProgressTrack, { marginTop: 8, position: 'relative', overflow: 'visible' }]}>
+                  <View
+                    style={[
+                      styles.catProgressFill,
+                      {
+                        width: `${Math.min(100, accountBalances.creditCard.percentUsed)}%` as `${number}%`,
+                        backgroundColor: accountBalances.creditCard.isOverLimit
+                          ? '#D93025'
+                          : accountBalances.creditCard.isOverSafeCap
+                          ? '#FF9500'
+                          : '#5856D6',
+                      },
+                    ]}
+                  />
+                  {/* Safe utilization cap marker (default 30%) */}
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: -2,
+                      bottom: -2,
+                      left: `${accountBalances.creditCard.capPercent}%` as `${number}%`,
+                      width: 2,
+                      backgroundColor: '#1C1C1E',
+                    }}
+                  />
+                </View>
+
+                <View style={[styles.progressFooter, { marginTop: 8 }]}>
+                  <Text style={[styles.progressFooterText, accountBalances.creditCard.isOverSafeCap && { color: '#D93025', fontWeight: '600' }]}>
+                    {accountBalances.creditCard.isOverSafeCap
+                      ? `Over ${accountBalances.creditCard.capPercent}% cap by ${formatMoney(Math.abs(accountBalances.creditCard.remainingSafe), profile.currency)}`
+                      : `${formatMoney(Math.max(0, accountBalances.creditCard.remainingSafe), profile.currency)} left in ${accountBalances.creditCard.capPercent}% safe cap`}
+                  </Text>
+                  <Text style={styles.viewAllText}>
+                    {showCardDetails ? 'Hide' : 'Where spent'}
+                  </Text>
+                </View>
+
+                {showCardDetails ? (
+                  <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E5E5EA', gap: 8 }}>
+                    {accountBalances.creditCard.categoryBreakdown.length === 0 ? (
+                      <Text style={styles.txnMeta}>No credit card transactions logged yet.</Text>
+                    ) : (
+                      <>
+                        {accountBalances.creditCard.categoryBreakdown.map((item) => (
+                          <View key={item.id} style={styles.categoryHeader}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.color }} />
+                              <Text style={styles.txnMeta}>{item.name}</Text>
+                            </View>
+                            <Text style={styles.categoryAmount}>
+                              {formatMoney(item.amount, profile.currency)} ({item.percentage}%)
+                            </Text>
+                          </View>
+                        ))}
+                        {accountBalances.creditCard.recentTxns.slice(0, 3).map((t) => (
+                          <View key={t.id} style={styles.categoryHeader}>
+                            <Text style={styles.txnMeta} numberOfLines={1}>
+                              {t.merchant || t.description || 'Card expense'}
+                            </Text>
+                            <Text style={styles.txnMeta}>
+                              {formatMoney(t.is_split && typeof t.user_share === 'number' ? t.user_share : t.amount, profile.currency)}
+                            </Text>
+                          </View>
+                        ))}
+                      </>
+                    )}
+                  </View>
+                ) : null}
+              </Card>
+            ) : null}
+          </View>
+        ) : null}
+
         {/* Smart Nudges */}
         {smartNudges.length > 0 ? (
           <Card padding="md" style={styles.insightCard}>
@@ -554,10 +717,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroCard: {
-    backgroundColor: 'rgba(0, 122, 255, 0.88)',
+    backgroundColor: Platform.OS === 'web' ? 'rgba(0, 122, 255, 0.88)' : '#007AFF',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.35)' : '#007AFF',
     paddingHorizontal: 24,
     paddingTop: 24,
     paddingBottom: 16,
@@ -571,11 +734,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.24,
     shadowRadius: 24,
-    elevation: 8,
+    elevation: 6,
   },
   heroCardOver: {
-    backgroundColor: 'rgba(217, 48, 37, 0.9)',
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+    backgroundColor: Platform.OS === 'web' ? 'rgba(217, 48, 37, 0.9)' : '#D93025',
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.35)' : '#D93025',
     shadowColor: '#D93025',
   },
   heroSubLine: {

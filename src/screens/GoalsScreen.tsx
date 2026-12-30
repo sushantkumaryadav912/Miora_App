@@ -417,7 +417,12 @@ function ScheduleCalendarView({
       </View>
 
       {/* Filter Pills */}
-      <View style={styles.filterPillRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterPillRow}
+        style={styles.filterPillScroll}
+      >
         <Pressable
           onPress={() => setFilter('all')}
           style={[styles.filterPill, filter === 'all' && styles.filterPillSelected]}
@@ -444,7 +449,7 @@ function ScheduleCalendarView({
             Peer Dues ({debts.filter((d) => d.status !== 'settled' && d.due_date).length})
           </Text>
         </Pressable>
-      </View>
+      </ScrollView>
 
       {/* Weekday Header */}
       <View style={styles.weekDaysRow}>
@@ -836,7 +841,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: {
-    fontSize: 40,
+    fontSize: 20,
     fontWeight: '800',
     color: '#1C1C1E',
     letterSpacing: -0.4,
@@ -1041,10 +1046,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#F2F2F7',
   },
+  filterPillScroll: {
+    marginBottom: 12,
+  },
   filterPillRow: {
     flexDirection: 'row',
-    gap: 6,
-    marginBottom: 12,
+    gap: 8,
+    paddingRight: 8,
   },
   filterPill: {
     paddingHorizontal: 10,

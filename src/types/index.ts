@@ -5,6 +5,14 @@ export type Currency = {
   locale: string;
 };
 
+export type WalletAccount = {
+  id: string;
+  name: string;
+  balance: number;
+  /** Optional ISO currency code (e.g. 'INR', 'USD', 'EUR'). Defaults to profile.currency. */
+  currency?: string;
+};
+
 /**
  * Stored in Firestore at users/{uid}
  * The `id` field is the Firebase Auth UID (not stored inside the doc itself,
@@ -21,8 +29,20 @@ export type Profile = {
   emergency_target: number;
   emergency_current: number;
   emergency_monthly: number;
-  /** Opening / initial liquid balance in hand and bank accounts */
+  /** Opening / initial total liquid balance (kept in sync with cash + bank/UPI + wallets) */
   current_balance?: number;
+  /** Opening physical cash balance */
+  cash_balance?: number;
+  /** Opening combined bank & UPI balance (UPI deducts directly from bank) */
+  bank_upi_balance?: number;
+  /** App-specific wallet balances (e.g. Paytm Wallet, Amazon Pay) */
+  wallet_balances?: WalletAccount[];
+  /** Total credit card limit */
+  credit_card_limit?: number;
+  /** Recommended safe utilization percentage cap (default 30) */
+  credit_card_cap_percent?: number;
+  /** Opening credit card balance already used */
+  credit_card_used?: number;
   /** Day of the month when salary or main monthly income is credited (1 - 31, default 1) */
   salary_day?: number;
   /** Whether the 11 PM nightly behavior report notification is enabled */
@@ -50,7 +70,7 @@ export type Category = {
   updated_at: string;
 };
 
-export type PaymentMethod = 'cash' | 'upi' | 'card' | 'bank' | 'other';
+export type PaymentMethod = 'cash' | 'upi' | 'card' | 'bank' | 'wallet' | 'other';
 export type TransactionSource = 'manual' | 'voice' | 'widget' | 'upi_screenshot' | 'receipt';
 export type TransactionType = 'expense' | 'income' | 'transfer';
 
@@ -75,6 +95,9 @@ export type Transaction = {
   user_share?: number;
   /** Optional manual flag marking an impulse / mood purchase */
   is_mood_purchase?: boolean;
+  /** Optional wallet identifier when payment_method === 'wallet' */
+  wallet_id?: string | null;
+  wallet_name?: string | null;
 };
 
 export type RecurringFrequency = 'weekly' | '28_days' | 'monthly' | 'yearly';

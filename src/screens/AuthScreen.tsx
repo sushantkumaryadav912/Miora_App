@@ -161,7 +161,7 @@ function LegalViewer({ view, onBack }: { view: LegalView; onBack: () => void }) 
 
   return (
     <SafeAreaView style={legalStyles.container} edges={['top', 'left', 'right', 'bottom']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F2F2F7" translucent={false} />
+      <StatusBar barStyle="dark-content" />
       <View style={legalStyles.header}>
         <Pressable
           onPress={onBack}
@@ -207,11 +207,6 @@ export function AuthScreen({}: AuthScreenProps) {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [legalView, setLegalView] = useState<LegalView | null>(null);
 
-  // If a legal screen is open, show it full-screen
-  if (legalView) {
-    return <LegalViewer view={legalView} onBack={() => setLegalView(null)} />;
-  }
-
   async function handleSubmit() {
     setError(null);
 
@@ -251,15 +246,13 @@ export function AuthScreen({}: AuthScreenProps) {
     (googleAndroidClientId || googleWebClientId)
   );
 
-  // Fallback placeholder IDs prevent expo-auth-session's invariantClientId from throwing
-  // on startup when client IDs are not yet configured in environment variables.
-  const [googleRequest, googleResponse, promptAsync] = GoogleAuthSession?.useIdTokenAuthRequest
-    ? GoogleAuthSession.useIdTokenAuthRequest({
-        clientId: googleWebClientId || 'unconfigured-google-web-client-id',
-        androidClientId: googleAndroidClientId || 'unconfigured-google-android-client-id',
-        iosClientId: googleIosClientId || 'unconfigured-google-ios-client-id',
-      })
-    : [null, null, null];
+  // Unconditional hook call preserves React's hook order across renders/fast refresh
+  const useGoogleAuth = GoogleAuthSession?.useIdTokenAuthRequest ?? (() => [null, null, null] as const);
+  const [googleRequest, googleResponse, promptAsync] = useGoogleAuth({
+    clientId: googleWebClientId || 'unconfigured-google-web-client-id',
+    androidClientId: googleAndroidClientId || 'unconfigured-google-android-client-id',
+    iosClientId: googleIosClientId || 'unconfigured-google-ios-client-id',
+  });
 
   useEffect(() => {
     if (googleResponse?.type === 'success') {
@@ -381,17 +374,17 @@ export function AuthScreen({}: AuthScreenProps) {
       ? AuthSession.makeRedirectUri({ scheme: 'miora', path: 'callback' })
       : 'miora://callback');
 
-  const [githubRequest, githubResponse, promptGithubAsync] = AuthSession?.useAuthRequest
-    ? AuthSession.useAuthRequest(
-        {
-          clientId: githubClientId || 'unconfigured-github-client-id',
-          clientSecret: githubClientSecret || '',
-          scopes: ['user:email'],
-          redirectUri: githubRedirectUri,
-        },
-        githubDiscovery
-      )
-    : [null, null, null];
+  // Unconditional hook call preserves React's hook order across renders/fast refresh
+  const useGithubAuth = AuthSession?.useAuthRequest ?? (() => [null, null, null] as const);
+  const [githubRequest, githubResponse, promptGithubAsync] = useGithubAuth(
+    {
+      clientId: githubClientId || 'unconfigured-github-client-id',
+      clientSecret: githubClientSecret || '',
+      scopes: ['user:email'],
+      redirectUri: githubRedirectUri,
+    },
+    githubDiscovery
+  );
 
   useEffect(() => {
     if (githubResponse?.type === 'success') {
@@ -498,9 +491,14 @@ export function AuthScreen({}: AuthScreenProps) {
     setTermsAccepted(false);
   }
 
+  // Render full-screen legal viewer AFTER all hooks have been called
+  if (legalView) {
+    return <LegalViewer view={legalView} onBack={() => setLegalView(null)} />;
+  }
+
   return (
     <View style={styles.flex}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F2F2F7" translucent={false} />
+      <StatusBar barStyle="dark-content" />
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"

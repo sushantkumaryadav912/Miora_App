@@ -18,6 +18,7 @@ import { userCollection } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { calculateBudgetSummary } from '@/lib/budget';
+import { calculateAccountBalances } from '@/lib/accounts';
 import { formatMoney } from '@/lib/currencies';
 import { getCategoryIcon } from '@/lib/categories';
 import { Modal } from '@/components/ui/Modal';
@@ -40,10 +41,10 @@ type SplitFriend = {
 };
 
 const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'upi', label: 'UPI' },
+  { value: 'upi', label: 'UPI / Bank' },
   { value: 'cash', label: 'Cash' },
-  { value: 'card', label: 'Card' },
-  { value: 'bank', label: 'Bank' },
+  { value: 'wallet', label: 'Wallet' },
+  { value: 'card', label: 'Credit Card' },
 ];
 
 const QUICK_AMOUNTS = [50, 100, 200, 500];
@@ -106,6 +107,8 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const [merchant, setMerchant] = useState('');
   const [categoryId, setCategoryId] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
+  const [selectedWalletId, setSelectedWalletId] = useState<string>('');
+  const [customWalletName, setCustomWalletName] = useState<string>('');
 
   // Date & Time
   const [dateSelection, setDateSelection] = useState<DateSelection>('today');
@@ -149,6 +152,33 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
     () => (profile ? calculateBudgetSummary(profile, recurring, transactions, debts) : null),
     [profile, recurring, transactions, debts]
   );
+
+  const accountBalances = useMemo(
+    () => (profile ? calculateAccountBalances(profile, transactions, categories) : null),
+    [profile, transactions, categories]
+  );
+
+  const creditCardPreview = useMemo(() => {
+    if (!profile || !accountBalances || paymentMethod !== 'card') return null;
+    if (mode !== 'expense' && mode !== 'split') return null;
+    const card = accountBalances.creditCard;
+    if (card.limit <= 0) return null;
+    const effectiveAmount = mode === 'split' ? splitStats.yourShare : parsedTotal;
+    if (effectiveAmount <= 0) return null;
+
+    const newUsed = card.used + effectiveAmount;
+    const newPct = Math.round((newUsed / card.limit) * 100);
+    const overSafe = newUsed > card.safeCapAmount + 0.01;
+    const overLimit = newUsed > card.limit + 0.01;
+    return {
+      isOver: overSafe,
+      text: overLimit
+        ? `Credit card: ${Math.round(card.percentUsed)}% → ${newPct}% (EXCEEDS ${formatMoney(card.limit, profile.currency)} limit!)`
+        : overSafe
+        ? `Credit card: ${Math.round(card.percentUsed)}% → ${newPct}% (over ${card.capPercent}% safe cap)`
+        : `Credit card: ${Math.round(card.percentUsed)}% → ${newPct}% used (within ${card.capPercent}% cap)`,
+    };
+  }, [profile, accountBalances, paymentMethod, mode, splitStats.yourShare, parsedTotal]);
 
   const impactPreview = useMemo(() => {
     if (!profile || !budgetSummary || dateSelection !== 'today') return null;
@@ -245,15 +275,24 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
 
     try {
       if (mode === 'expense') {
+        const chosenWallet =
+          paymentMethod === 'wallet'
+            ? (profile.wallet_balances ?? []).find((w) => w.id === selectedWalletId)
+            : undefined;
         await addDoc(userCollection(user.uid, 'transactions'), {
           user_id: user.uid,
           amount: parsedTotal,
-          currency: profile.currency,
+          currency: chosenWallet?.currency || profile.currency,
           type: 'expense',
           category_id: categoryId || null,
           merchant: merchant.trim() || null,
           description: null,
           payment_method: paymentMethod,
+          wallet_id: chosenWallet?.id ?? null,
+          wallet_name:
+            paymentMethod === 'wallet'
+              ? chosenWallet?.name ?? (customWalletName.trim() || null)
+              : null,
           source: 'manual',
           date: txnDate,
           notes: null,
@@ -411,6 +450,8 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
     setMerchant('');
     setCategoryId('');
     setPaymentMethod('upi');
+    setSelectedWalletId('');
+    setCustomWalletName('');
     setDateSelection('today');
     setCustomDate(getTodayString());
     setCustomTime(getCurrentTimeString());
@@ -855,6 +896,47 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
                 );
               })}
             </View>
+
+            {paymentMethod === 'wallet' ? (
+              <View style={{ marginTop: 8, gap: 8 }}>
+                {(profile?.wallet_balances ?? []).length > 0 ? (
+                  <View style={styles.incomeTagsRow}>
+                    {(profile?.wallet_balances ?? []).map((w) => {
+                      const active = selectedWalletId === w.id;
+                      return (
+                        <Pressable
+                          key={w.id}
+                          onPress={() => setSelectedWalletId(w.id)}
+                          style={[styles.incomeTag, active && styles.incomeTagActive]}
+                        >
+                          <Text style={[styles.incomeTagText, active && styles.incomeTagTextActive]}>
+                            {w.currency && w.currency !== profile?.currency
+                              ? `${w.name} (${w.currency})`
+                              : w.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <TextInput
+                    placeholder="Wallet name (e.g. Paytm Wallet, Amazon Pay)"
+                    placeholderTextColor="#8E8E93"
+                    value={customWalletName}
+                    onChangeText={setCustomWalletName}
+                    style={styles.input}
+                  />
+                )}
+              </View>
+            ) : null}
+
+            {creditCardPreview ? (
+              <View style={[styles.impactPill, creditCardPreview.isOver ? styles.impactPillOver : styles.impactPillOk]}>
+                <Text style={[styles.impactPillText, creditCardPreview.isOver ? styles.impactPillTextOver : styles.impactPillTextOk]}>
+                  {creditCardPreview.text}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {/* ── Submit Button ── */}

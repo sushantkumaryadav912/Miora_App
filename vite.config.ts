@@ -38,6 +38,9 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
         'react-native': 'react-native-web',
+        '@react-native/assets-registry/registry': fileURLToPath(
+          new URL('./src/lib/assets-registry.web.ts', import.meta.url)
+        ),
       },
     },
     define: {

@@ -1,4 +1,4 @@
-import { type ReactNode, forwardRef } from 'react';
+import { type ReactNode, type ComponentRef, forwardRef } from 'react';
 import { View, Text, TextInput, StyleSheet, type TextInputProps, type StyleProp, type ViewStyle } from 'react-native';
 
 type InputProps = Omit<TextInputProps, 'onChangeText'> & {
@@ -13,7 +13,7 @@ type InputProps = Omit<TextInputProps, 'onChangeText'> & {
   type?: string;
 };
 
-export const Input = forwardRef<TextInput, InputProps>(
+export const Input = forwardRef<ComponentRef<typeof TextInput>, InputProps>(
   ({ label, error, leftIcon, rightIcon, hint, containerStyle, style, onChangeText, onChange, type, placeholderTextColor = '#8E8E93', ...props }, ref) => {
     // Map HTML input types to React Native keyboard types
     const keyboardType = props.keyboardType || (type === 'number' ? 'numeric' : type === 'email' ? 'email-address' : 'default');

@@ -24,13 +24,15 @@ export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#EDF1F8" translucent={false} />
-      {/* App-wide subtle ambient lighting backdrop */}
-      <View pointerEvents="none" style={styles.ambientLayer}>
-        <View style={styles.ambientOrbBlue} />
-        <View style={styles.ambientOrbMint} />
-        <View style={styles.ambientOrbIndigo} />
-      </View>
+      <StatusBar barStyle="dark-content" />
+      {/* App-wide subtle ambient lighting backdrop (web-only blur avoids hard circles on native) */}
+      {Platform.OS === 'web' ? (
+        <View pointerEvents="none" style={styles.ambientLayer}>
+          <View style={styles.ambientOrbBlue} />
+          <View style={styles.ambientOrbMint} />
+          <View style={styles.ambientOrbIndigo} />
+        </View>
+      ) : null}
       <View style={styles.mainContent}>
         {children}
       </View>
@@ -149,11 +151,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     height: 64,
-    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    backgroundColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.78)' : '#FFFFFF',
     borderRadius: 32,
     paddingHorizontal: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.9)' : '#E6ECF5',
     ...(Platform.OS === 'web'
       ? {
           backdropFilter: 'blur(24px) saturate(180%)',
@@ -180,30 +182,20 @@ const styles = StyleSheet.create({
   itemContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     borderRadius: 22,
-    width: '92%',
-    maxWidth: 72,
+    width: '100%',
   },
   // Glassmorphic active item style - perfectly rounded and fitted
   glassActiveItem: {
-    backgroundColor: 'rgba(0, 122, 255, 0.1)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(0, 122, 255, 0.28)',
-    borderTopColor: 'rgba(255, 255, 255, 0.95)',
-    borderLeftColor: 'rgba(255, 255, 255, 0.85)',
-    shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 6,
-    elevation: 3,
+    backgroundColor: 'rgba(0, 122, 255, 0.12)',
     borderRadius: 22,
   },
   navText: {
     fontSize: 12,
     marginTop: 2,
-    letterSpacing: -0.2,
+    letterSpacing: -0.35,
     textAlign: 'center',
   },
   fabContainer: {

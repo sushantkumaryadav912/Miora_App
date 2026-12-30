@@ -52,15 +52,15 @@ export function Card({ children, style, onPress, padding = 'md' }: CardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    backgroundColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.72)' : '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    elevation: 4,
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.85)' : '#E6ECF5',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: Platform.OS === 'web' ? 0.06 : 0.05,
+    shadowRadius: 12,
+    elevation: 2,
   },
   pressed: {
     opacity: 0.88,

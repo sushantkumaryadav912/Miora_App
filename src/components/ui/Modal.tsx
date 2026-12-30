@@ -52,7 +52,7 @@ export function Modal({ open, onClose, title, children, footer, heightPercent }:
           ) : null}
 
           <ScrollView
-            style={styles.body}
+            style={heightPercent ? styles.bodyFlex : styles.bodyAuto}
             contentContainerStyle={styles.bodyContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     right: 0,
   },
   content: {
-    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    backgroundColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.88)' : '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '90%',
@@ -90,12 +90,12 @@ const styles = StyleSheet.create({
     maxWidth: 540,
     alignSelf: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.9)' : '#E5E5EA',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.12,
     shadowRadius: 24,
-    elevation: 8,
+    elevation: 12,
   },
   handleBar: {
     width: 36,
@@ -126,8 +126,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: '#F2F2F7',
   },
-  body: {
+  bodyFlex: {
     flex: 1,
+  },
+  bodyAuto: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   bodyContent: {
     paddingHorizontal: 20,
