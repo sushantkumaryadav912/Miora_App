@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, StatusBar, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, RadialGradient, Stop, Rect, Path, Circle, G, Text as SvgText } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, LinearGradient, Stop, Rect, Path, G, Text as SvgText } from 'react-native-svg';
 import { Home, Receipt, Wallet, Target, Plus } from 'lucide-react-native';
 import { QuickSpend } from '@/components/QuickSpend';
 
@@ -37,58 +37,76 @@ export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
         ) : null}
         <Svg width="100%" height="100%" viewBox="0 0 400 840" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
           <Defs>
-            <RadialGradient id="glowBlue" cx="85%" cy="8%" r="55%" fx="85%" fy="8%">
-              <Stop offset="0%" stopColor="#007AFF" stopOpacity="0.10" />
-              <Stop offset="100%" stopColor="#EDF3F1" stopOpacity="0" />
+            <RadialGradient id="glowIndigo" cx="18%" cy="14%" r="55%" fx="18%" fy="14%">
+              <Stop offset="0%" stopColor="#6D6BF8" stopOpacity="0.11" />
+              <Stop offset="100%" stopColor="#EEF5F3" stopOpacity="0" />
             </RadialGradient>
-            <RadialGradient id="glowEmerald" cx="20%" cy="46%" r="60%" fx="20%" fy="46%">
-              <Stop offset="0%" stopColor="#6EE7B7" stopOpacity="0.16" />
-              <Stop offset="100%" stopColor="#EDF3F1" stopOpacity="0" />
+            <RadialGradient id="glowCyan" cx="55%" cy="44%" r="58%" fx="55%" fy="44%">
+              <Stop offset="0%" stopColor="#5BC8FA" stopOpacity="0.13" />
+              <Stop offset="100%" stopColor="#EEF5F3" stopOpacity="0" />
             </RadialGradient>
-            <RadialGradient id="glowGlassGreen" cx="78%" cy="82%" r="55%" fx="78%" fy="82%">
-              <Stop offset="0%" stopColor="#A7F3D0" stopOpacity="0.18" />
-              <Stop offset="100%" stopColor="#EDF3F1" stopOpacity="0" />
+            <RadialGradient id="glowMint" cx="84%" cy="76%" r="58%" fx="84%" fy="76%">
+              <Stop offset="0%" stopColor="#7EF5B8" stopOpacity="0.20" />
+              <Stop offset="100%" stopColor="#EEF5F3" stopOpacity="0" />
             </RadialGradient>
+            <LinearGradient id="mioraRibbon" x1="0%" y1="0%" x2="100%" y2="0%">
+              <Stop offset="0%" stopColor="#6D6BF8" stopOpacity="0.85" />
+              <Stop offset="48%" stopColor="#5BC8FA" stopOpacity="0.9" />
+              <Stop offset="100%" stopColor="#6EE7B7" stopOpacity="0.95" />
+            </LinearGradient>
+            <LinearGradient id="mioraRibbonBack" x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0%" stopColor="#4F46E5" stopOpacity="0.45" />
+              <Stop offset="55%" stopColor="#38BDF8" stopOpacity="0.45" />
+              <Stop offset="100%" stopColor="#34D399" stopOpacity="0.55" />
+            </LinearGradient>
           </Defs>
 
-          {/* Soft ambient color washes */}
-          <Rect x="0" y="0" width="400" height="840" fill="url(#glowBlue)" />
-          <Rect x="0" y="0" width="400" height="840" fill="url(#glowEmerald)" />
-          <Rect x="0" y="0" width="400" height="840" fill="url(#glowGlassGreen)" />
+          {/* Soft ambient washes matching the Miora logo palette */}
+          <Rect x="0" y="0" width="400" height="840" fill="url(#glowIndigo)" />
+          <Rect x="0" y="0" width="400" height="840" fill="url(#glowCyan)" />
+          <Rect x="0" y="0" width="400" height="840" fill="url(#glowMint)" />
 
-          {/* Delicate light-emerald glass watermark pattern */}
-          <G opacity={0.11}>
-            <Circle cx="200" cy="410" r="145" stroke="#10B981" strokeWidth="1.5" fill="rgba(167, 243, 208, 0.16)" />
-            <Circle cx="200" cy="410" r="115" stroke="#34D399" strokeWidth="1" fill="none" />
+          {/* Faint Miora ribbon "M" emblem + lowercase wordmark watermark */}
+          <G opacity={0.13}>
+            {/* Left back fold + leg */}
             <Path
-              d="M200 295 L270 410 L200 525 L130 410 Z"
-              stroke="#10B981"
-              strokeWidth="1.4"
-              fill="rgba(110, 231, 183, 0.14)"
-            />
-            <Path
-              d="M-30 140 Q180 60 430 220"
-              stroke="#34D399"
-              strokeWidth="1.2"
+              d="M92 430 L92 346 C92 308 136 296 158 326 L200 382"
+              stroke="url(#mioraRibbonBack)"
+              strokeWidth="44"
+              strokeLinecap="round"
+              strokeLinejoin="round"
               fill="none"
             />
+            {/* Right front fold + leg */}
             <Path
-              d="M-30 680 Q210 590 430 760"
-              stroke="#34D399"
-              strokeWidth="1.2"
+              d="M308 430 L308 346 C308 308 264 296 242 326 L200 382"
+              stroke="url(#mioraRibbon)"
+              strokeWidth="44"
+              strokeLinecap="round"
+              strokeLinejoin="round"
               fill="none"
             />
+            {/* Continuous flowing ribbon cross */}
+            <Path
+              d="M92 348 C108 296 146 300 198 378 C210 396 226 396 238 378 C264 338 292 296 308 348"
+              stroke="url(#mioraRibbon)"
+              strokeWidth="30"
+              strokeLinecap="round"
+              fill="none"
+              opacity={0.7}
+            />
+            {/* Subtle lowercase wordmark matching icon.png */}
             <SvgText
               x="200"
-              y="420"
+              y="502"
               textAnchor="middle"
-              fontSize="42"
-              fontWeight="800"
-              letterSpacing="12"
-              fill="#059669"
-              opacity={0.45}
+              fontSize="44"
+              fontWeight="700"
+              letterSpacing="4"
+              fill="#10B981"
+              opacity={0.55}
             >
-              MIORA
+              miora
             </SvgText>
           </G>
         </Svg>
