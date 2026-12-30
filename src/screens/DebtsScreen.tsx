@@ -445,7 +445,7 @@ function DebtEditorModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: 16,
@@ -474,12 +474,12 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   backButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#007AFF',
     fontWeight: '600',
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -503,12 +503,12 @@ const styles = StyleSheet.create({
     shadowColor: '#000000',
   },
   netHeroLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.85)',
   },
   netHeroAmount: {
-    fontSize: 34,
+    fontSize: 40,
     fontWeight: '800',
     color: '#FFFFFF',
     marginVertical: 8,
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   netStatLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.9)',
   },
@@ -586,13 +586,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
     marginTop: 4,
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     textAlign: 'center',
     paddingHorizontal: 16,
@@ -636,15 +636,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   typeBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   debtAmount: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '800',
   },
   notesText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6E6E73',
     fontStyle: 'italic',
     paddingLeft: 46,
@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   dateText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
     fontWeight: '500',
   },

@@ -18,9 +18,10 @@ import { formatMoney } from '@/lib/currencies';
 import { getCategoryIcon } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
 
-type TimeRange = 'this_month' | 'last_month' | '3_months' | 'year' | 'all';
+type TimeRange = 'this_week' | 'this_month' | 'last_month' | '3_months' | 'year' | 'all';
 
 const TIME_RANGES: { key: TimeRange; label: string }[] = [
+  { key: 'this_week', label: 'This Week' },
   { key: 'this_month', label: 'This Month' },
   { key: 'last_month', label: 'Last Month' },
   { key: '3_months', label: '3 Months' },
@@ -47,6 +48,12 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
       const tDate = new Date(t.date);
 
       switch (timeRange) {
+        case 'this_week': {
+          const weekAgo = new Date();
+          weekAgo.setHours(0, 0, 0, 0);
+          weekAgo.setDate(now.getDate() - 6);
+          return tDate >= weekAgo;
+        }
         case 'this_month':
           return tDate.getFullYear() === currentYear && tDate.getMonth() === currentMonth;
         case 'last_month': {
@@ -79,6 +86,12 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
       const tDate = new Date(t.date);
 
       switch (timeRange) {
+        case 'this_week': {
+          const weekAgo = new Date();
+          weekAgo.setHours(0, 0, 0, 0);
+          weekAgo.setDate(now.getDate() - 6);
+          return tDate >= weekAgo;
+        }
         case 'this_month':
           return tDate.getFullYear() === currentYear && tDate.getMonth() === currentMonth;
         case 'last_month': {
@@ -258,6 +271,8 @@ export function AnalysisScreen({ onBack }: { onBack: () => void }) {
   // Key Ratios
   const daysInFilter = useMemo(() => {
     switch (timeRange) {
+      case 'this_week':
+        return 7;
       case 'this_month':
         return new Date().getDate();
       case 'last_month':
@@ -759,7 +774,7 @@ function MonthlyBarChart({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: 16,
@@ -788,12 +803,12 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   backButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#007AFF',
     fontWeight: '600',
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
     letterSpacing: -0.2,
@@ -823,7 +838,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.96 }],
   },
   filterPillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
   },
@@ -847,7 +862,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heroSummaryLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.85)',
   },
@@ -858,12 +873,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   heroBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   heroSummaryAmount: {
-    fontSize: 34,
+    fontSize: 40,
     fontWeight: '800',
     color: '#FFFFFF',
     marginVertical: 12,
@@ -888,13 +903,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   heroStatSub: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.8)',
     marginBottom: 2,
   },
   heroStatVal: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -944,7 +959,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   cashFlowBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   cashFlowGrid: {
@@ -966,13 +981,13 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   cashFlowLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
     marginBottom: 2,
   },
   cashFlowValue: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   cashFlowDivider: {
@@ -989,7 +1004,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
     letterSpacing: -0.3,
@@ -1000,7 +1015,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#8E8E93',
     fontStyle: 'italic',
   },
@@ -1022,13 +1037,13 @@ const styles = StyleSheet.create({
     width: 110,
   },
   donutCenterSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
     fontWeight: '600',
     textAlign: 'center',
   },
   donutCenterVal: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#1C1C1E',
     textAlign: 'center',
@@ -1040,7 +1055,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   donutCenterHint: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 1,
   },
@@ -1082,12 +1097,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   catNameText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
   catAmountText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -1102,7 +1117,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   catPctText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     minWidth: 36,
     textAlign: 'right',
@@ -1128,7 +1143,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   barAmountText: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#8E8E93',
     fontWeight: '600',
     marginBottom: 4,
@@ -1146,7 +1161,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   barLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
     marginTop: 6,
@@ -1168,16 +1183,16 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   pmTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1C1C1E',
   },
   pmCountText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
   },
   pmAmountText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -1217,7 +1232,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   dowDayLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
     marginTop: 6,
@@ -1242,7 +1257,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rankText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -1250,17 +1265,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   merchantName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
   merchantCount: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 2,
   },
   merchantAmount: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },

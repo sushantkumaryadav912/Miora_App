@@ -65,5 +65,7 @@ export const DEFAULT_CATEGORIES = [
   { name: 'Health', icon: 'heart', color: '#ef4444' },
   { name: 'Bills & Utilities', icon: 'receipt', color: '#14b8a6' },
   { name: 'Groceries', icon: 'shopping', color: '#10b981' },
-  { name: 'Education', icon: 'graduation', color: '#6366f1' },
+  { name: 'Subscriptions', icon: 'streaming', color: '#6366f1' },
+  { name: 'Random / Misc', icon: 'misc', color: '#f97316' },
+  { name: 'Education', icon: 'graduation', color: '#06b6d4' },
 ];

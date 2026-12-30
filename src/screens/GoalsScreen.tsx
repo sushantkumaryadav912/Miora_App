@@ -822,7 +822,7 @@ function ContributeModal({ goal, uid, currency, onClose, onSaved }: {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: 16,
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '800',
     color: '#1C1C1E',
     letterSpacing: -0.4,
@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   segmentText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
   },
@@ -896,7 +896,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   calBannerTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -911,13 +911,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
     marginTop: 8,
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     textAlign: 'center',
   },
@@ -946,7 +946,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   goalName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -972,7 +972,7 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
   },
   targetAmount: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
   },
   progressBarTrack: {
@@ -1015,7 +1015,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   calSheetMonthText: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -1076,7 +1076,7 @@ const styles = StyleSheet.create({
   weekDayText: {
     width: '14%',
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#8E8E93',
   },
@@ -1101,7 +1101,7 @@ const styles = StyleSheet.create({
     borderColor: '#007AFF',
   },
   dayNumberText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
     color: '#1C1C1E',
   },
@@ -1170,7 +1170,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   calPaymentName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -1180,7 +1180,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   calPaymentAmount: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#007AFF',
   },
@@ -1191,7 +1191,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   goalBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   goalProgressTrack: {
@@ -1236,12 +1236,12 @@ const styles = StyleSheet.create({
     minWidth: 38,
   },
   dateBadgeDay: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     color: '#007AFF',
   },
   dateBadgeMonth: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     color: '#007AFF',
     textTransform: 'uppercase',
@@ -1253,7 +1253,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#3C3C43',
   },
@@ -1275,11 +1275,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   contribLabel: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
   },
   contribCurrent: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '800',
     color: '#1C1C1E',
     marginTop: 4,

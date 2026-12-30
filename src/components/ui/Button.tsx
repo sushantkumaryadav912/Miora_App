@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
   },
   text: {
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: 15,
   },
 });

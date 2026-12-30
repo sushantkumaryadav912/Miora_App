@@ -202,7 +202,7 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: 16,
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   title: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '800',
     color: '#1C1C1E',
     letterSpacing: -0.4,
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
     borderColor: '#007AFF',
   },
   pillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '500',
     color: '#8E8E93',
   },
@@ -248,13 +248,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
     marginTop: 8,
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     textAlign: 'center',
   },
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   splitBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#5856D6',
   },
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   lentBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#34C759',
   },
@@ -354,12 +354,12 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   borrowedBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FF3B30',
   },
   splitFriendsText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#5856D6',
     marginTop: 2,
     fontWeight: '500',

@@ -25,6 +25,10 @@ export type Profile = {
   current_balance?: number;
   /** Day of the month when salary or main monthly income is credited (1 - 31, default 1) */
   salary_day?: number;
+  /** Whether the 11 PM nightly behavior report notification is enabled */
+  nightly_report_enabled?: boolean;
+  /** Hour of day (0-23) for the nightly behavior report (default 23 = 11:00 PM) */
+  nightly_report_hour?: number;
   rollover_enabled?: boolean;
   /** Amount the user manually seeded as their starting rollover surplus (set once on first enable) */
   initial_rollover_amount?: number;
@@ -69,6 +73,8 @@ export type Transaction = {
   is_split?: boolean;
   split_shares?: { person_name: string; amount: number; settled?: boolean; debt_id?: string }[];
   user_share?: number;
+  /** Optional manual flag marking an impulse / mood purchase */
+  is_mood_purchase?: boolean;
 };
 
 export type RecurringFrequency = 'weekly' | '28_days' | 'monthly' | 'yearly';
@@ -148,6 +154,40 @@ export type BudgetSummary = {
   salaryAmount: number;
   /** Daily safe spending rate before salary arrives */
   dailySafeBeforeSalary?: number;
+  /** Baseline daily budget at the start of the month (monthlyPool / daysInMonth) */
+  baseDailyBudget: number;
+  /** Actual recalculated daily budget for today */
+  todayDailyBudget: number;
+  /** Total personal expenses logged today */
+  spentToday: number;
+  /** Remaining allowance for today (negative when overspent) */
+  remainingToday: number;
+  /** Percentage of today's daily budget used (0+) */
+  todayPercentUsed: number;
+  /** True when spentToday exceeds todayDailyBudget */
+  isOverspentToday: boolean;
+  /** Amount exceeded over today's daily budget (0 if under budget) */
+  overspentTodayAmount: number;
+  /** Projected daily budget for remaining days starting tomorrow */
+  tomorrowDailyBudget: number;
+  /** Consecutive days staying within daily budget */
+  currentStreak: number;
+  /** Cumulative overspend across all days of the current month */
+  badDecisionsFund: number;
+  /** Count of mood/impulse purchases logged this month */
+  moodPurchaseCount: number;
+  /** Total spent on mood/impulse purchases this month */
+  moodPurchaseTotal: number;
+};
+
+export type DailyBudgetEntry = {
+  date: string;
+  day: number;
+  spent: number;
+  dailyBudget: number;
+  delta: number;
+  isUnder: boolean;
+  isToday: boolean;
 };
 
 export type CategorySpending = {

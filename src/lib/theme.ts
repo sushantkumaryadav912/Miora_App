@@ -62,6 +62,14 @@ export const spacing = {
   xxl: 24,
 } as const;
 
+// 4-step type scale used consistently across the app.
+export const fontSize = {
+  caption: 12,
+  body: 15,
+  title: 20,
+  display: 40,
+} as const;
+
 // Soft, layered iOS-style shadows.
 export const shadow = {
   card: {

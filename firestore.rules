@@ -57,6 +57,8 @@ service cloud.firestore {
         request.auth.uid == workspaceId ||
         exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
       );
+    }
+
     function isNonNegativeNumber(val) {
       return val is number && val >= 0;
     }
@@ -218,20 +220,11 @@ service cloud.firestore {
       // -----------------------------------------------------------------------
       match /goals/{goalId} {
         allow read, write: if isOwner(uid);
-      }
         allow read, delete: if isOwner(uid);
-
-      match /support_tickets/{ticketId} {
-        allow read, write: if isOwner(uid);
-      }
         allow create: if isOwner(uid)
           && isNonNegativeNumber(request.resource.data.target_amount)
           && isNonNegativeNumber(request.resource.data.current_amount)
           && isNonNegativeNumber(request.resource.data.monthly_contribution);
-
-      // Catch-all rule for any future nested subcollections under users/{uid}
-      match /{subcollection}/{document=**} {
-        allow read, write: if isOwner(uid);
         allow update: if isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name',
@@ -246,6 +239,39 @@ service cloud.firestore {
           && (!('current_amount' in request.resource.data) || isNonNegativeNumber(request.resource.data.current_amount))
           && (!('monthly_contribution' in request.resource.data) || isNonNegativeNumber(request.resource.data.monthly_contribution));
       }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: debts
+      // -----------------------------------------------------------------------
+      match /debts/{debtId} {
+        allow read, write: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: support_tickets
+      // -----------------------------------------------------------------------
+      match /support_tickets/{ticketId} {
+        allow read, write: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.user_id == uid
+          && request.resource.data.user_id == request.auth.uid;
+        allow update: if isOwner(uid)
+          && request.resource.data.user_id == uid
+          && request.resource.data.user_id == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'message',
+            'status',
+            'updated_at'
+          ]);
+      }
+
+      // Catch-all rule for any nested subcollections under users/{uid}
+      match /{subcollection}/{document=**} {
+        allow read, write: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+      }
     }
 
     // =========================================================================
@@ -258,32 +284,16 @@ service cloud.firestore {
         (request.resource.data.ownerId == request.auth.uid)
       );
       allow read, update, delete: if isWorkspaceOwner(workspaceId) || isWorkspaceMember(workspaceId);
-      // -----------------------------------------------------------------------
-      // Subcollection: support_tickets
-      // -----------------------------------------------------------------------
-      match /support_tickets/{ticketId} {
-        allow read, delete: if isOwner(uid);
 
       // Workspace membership subcollection
       match /members/{memberId} {
         allow read: if isWorkspaceMember(workspaceId);
         allow write: if isWorkspaceOwner(workspaceId) || (isAuthenticated() && request.auth.uid == memberId);
       }
-        allow create: if isOwner(uid)
-          && request.resource.data.user_id == uid
-          && request.resource.data.user_id == request.auth.uid;
 
       // Workspace-scoped resources (categories, transactions, budgets, recurring, goals)
       match /{subcollection}/{document=**} {
         allow read, write: if isWorkspaceMember(workspaceId);
-        allow update: if isOwner(uid)
-          && request.resource.data.user_id == uid
-          && request.resource.data.user_id == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'message',
-            'status',
-            'updated_at'
-          ]);
       }
     }
   }

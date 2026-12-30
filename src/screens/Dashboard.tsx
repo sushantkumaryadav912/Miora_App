@@ -1,13 +1,17 @@
-import { useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users } from 'lucide-react-native';
+import { useMemo, useState, useEffect } from 'react';
+import { View, Text, ScrollView, Pressable, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users, Flame, AlertTriangle, FileText } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
-import { calculateBudgetSummary, calculateCategorySpending, getSpendingInsights } from '@/lib/budget';
+import { calculateBudgetSummary, calculateCategorySpending, calculateDailyHistory } from '@/lib/budget';
+import { buildDailyReport, buildNightlyNotificationContent } from '@/lib/report';
+import { generateSmartNudges } from '@/lib/nudges';
+import { scheduleNightlyBehaviorReport } from '@/lib/notifications';
 import { formatMoney, formatMoneyShort } from '@/lib/currencies';
-import { getGreeting, getCurrentMonthName } from '@/lib/format';
+import { getGreeting, getCurrentMonthName, formatTime } from '@/lib/format';
 import { getCategoryIcon } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
+import { NightlyReportModal } from '@/components/NightlyReportModal';
 import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton';
 
 type DashboardProps = {
@@ -17,11 +21,42 @@ type DashboardProps = {
 export function Dashboard({ onNavigate }: DashboardProps) {
   const { profile } = useAuth();
   const { transactions, recurring, categories, debts, loading } = useWorkspaceData();
+  const [reportOpen, setReportOpen] = useState(false);
 
   const summary = useMemo(
     () => (profile ? calculateBudgetSummary(profile, recurring, transactions, debts) : null),
     [profile, recurring, transactions, debts]
   );
+
+  const dailyHistory = useMemo(
+    () => (profile ? calculateDailyHistory(profile, recurring, transactions) : []),
+    [profile, recurring, transactions]
+  );
+
+  const last7Days = useMemo(() => dailyHistory.slice(-7), [dailyHistory]);
+
+  const dailyReport = useMemo(
+    () => (profile && summary ? buildDailyReport(summary, transactions, categories, profile.currency) : null),
+    [profile, summary, transactions, categories]
+  );
+
+  const smartNudges = useMemo(
+    () => (profile && summary ? generateSmartNudges(summary, transactions, categories, profile.currency) : []),
+    [profile, summary, transactions, categories]
+  );
+
+  // Keep the 11 PM (or user-selected hour) local notification synced with today's live numbers
+  useEffect(() => {
+    if (!profile || !dailyReport) return;
+    if (profile.nightly_report_enabled === false) return;
+    const { title, body } = buildNightlyNotificationContent(dailyReport, profile.currency);
+    scheduleNightlyBehaviorReport({
+      hour: profile.nightly_report_hour ?? 23,
+      minute: 0,
+      title,
+      body,
+    });
+  }, [profile?.nightly_report_enabled, profile?.nightly_report_hour, profile?.currency, dailyReport?.spent, dailyReport?.dailyBudget, dailyReport?.transactionCount]);
 
   const activeDebts = useMemo(() => debts.filter((d) => d.status !== 'settled'), [debts]);
   const lentTotal = useMemo(
@@ -36,11 +71,6 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const categorySpending = useMemo(
     () => calculateCategorySpending(categories, transactions),
     [categories, transactions]
-  );
-
-  const insights = useMemo(
-    () => (summary ? getSpendingInsights(categorySpending, summary) : []),
-    [categorySpending, summary]
   );
 
   const recentTxns = transactions.slice(0, 5);
@@ -66,7 +96,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   return (
     <View style={styles.container}>
       <ScrollView
-        style={styles.container}
+        style={styles.scrollView}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -89,29 +119,51 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </Pressable>
         </View>
 
-        {/* Safe to Spend Hero Card */}
-        <View style={styles.heroCard}>
+        {/* Primary Hero Card: Today's Number First */}
+        <View style={[styles.heroCard, summary.isOverspentToday && styles.heroCardOver]}>
           <View style={styles.heroTopRow}>
-            <View>
-              <Text style={styles.heroLabel}>
-                {summary.isSalaryCredited ? 'Safe to Spend' : 'Safe to Spend (Pre-Salary)'}
-              </Text>
-              <Text style={styles.heroBalanceText}>
-                Balance in hand: {formatMoney(summary.currentBalance, profile.currency)}
-              </Text>
-            </View>
+            <Text style={styles.heroLabel}>
+              {summary.isOverspentToday
+                ? 'Over today’s budget'
+                : 'Left to spend today'}
+            </Text>
             <View style={[styles.heroBadge, !summary.isSalaryCredited && styles.heroBadgePending]}>
               <Text style={styles.heroBadgeText}>
                 {summary.isSalaryCredited
-                  ? getCurrentMonthName()
+                  ? `${Math.round(summary.todayPercentUsed)}% used`
                   : `Salary in ${summary.daysUntilSalary}d`}
               </Text>
             </View>
           </View>
+
           <Text style={styles.heroAmount}>
-            {formatMoney(summary.safeToSpend, profile.currency)}
+            {summary.isOverspentToday
+              ? `-${formatMoney(summary.overspentTodayAmount, profile.currency)}`
+              : formatMoney(Math.max(0, summary.remainingToday), profile.currency)}
           </Text>
-          {!summary.isSalaryCredited ? (
+
+          <Text style={styles.heroSubLine}>
+            {formatMoney(summary.spentToday, profile.currency)} spent of {formatMoney(summary.todayDailyBudget, profile.currency)} daily cap · {formatTime(new Date())}
+          </Text>
+
+          <View style={styles.heroProgressTrack}>
+            <View
+              style={[
+                styles.heroProgressFill,
+                { width: `${Math.min(100, summary.todayPercentUsed)}%` as `${number}%` },
+                summary.todayPercentUsed >= 80 && !summary.isOverspentToday && { backgroundColor: '#FFD60A' },
+              ]}
+            />
+          </View>
+
+          {summary.isOverspentToday && (summary.daysRemaining > 1 || (!summary.isSalaryCredited && summary.daysUntilSalary > 1)) ? (
+            <View style={styles.heroSalaryNotice}>
+              <AlertTriangle size={13} color="#FFFFFF" />
+              <Text style={styles.heroSalaryNoticeText}>
+                New daily cap from tomorrow: {formatMoney(summary.tomorrowDailyBudget, profile.currency)}/day
+              </Text>
+            </View>
+          ) : !summary.isSalaryCredited ? (
             <View style={styles.heroSalaryNotice}>
               <Calendar size={13} color="#EAF3FF" />
               <Text style={styles.heroSalaryNoticeText}>
@@ -125,19 +177,21 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </Text>
             </View>
           ) : null}
-          <View style={styles.heroMetaRow}>
-            <View style={styles.heroMetaItem}>
-              <Calendar size={14} color="#EAF3FF" />
+
+          <View style={styles.heroBottomRow}>
+            <View style={styles.heroBalanceGroup}>
               <Text style={styles.heroMetaText}>
-                {formatMoney(Math.round(summary.dailySafeSpending), profile.currency)}/day {!summary.isSalaryCredited ? 'till salary' : ''}
+                Balance: {formatMoney(summary.currentBalance, profile.currency)}
+              </Text>
+              <Text style={styles.heroMetaDot}>•</Text>
+              <Text style={styles.heroMetaText}>
+                Month left: {formatMoneyShort(summary.safeToSpend, profile.currency)}
               </Text>
             </View>
-            <Text style={styles.heroMetaDot}>•</Text>
-            <Text style={styles.heroMetaText}>
-              {!summary.isSalaryCredited
-                ? `${summary.daysUntilSalary} days until payday`
-                : `${summary.daysRemaining} days left`}
-            </Text>
+            <Pressable onPress={() => setReportOpen(true)} style={styles.heroReportBtn}>
+              <FileText size={12} color="#FFFFFF" />
+              <Text style={styles.heroReportText}>Report</Text>
+            </Pressable>
           </View>
         </View>
 
@@ -173,6 +227,84 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           />
         </View>
 
+        {/* Streak & Bad Decisions Fund */}
+        <View style={styles.dualStatRow}>
+          <Card padding="md" style={styles.dualStatCard}>
+            <View style={styles.dualStatHeader}>
+              <View style={[styles.dualIconCircle, { backgroundColor: '#FFF4E5' }]}>
+                <Flame size={16} color="#FF9500" />
+              </View>
+              <Text style={styles.dualStatLabel}>Streak</Text>
+            </View>
+            <Text style={styles.dualStatValue}>{summary.currentStreak} days</Text>
+            <Text style={styles.dualStatSub}>under daily budget</Text>
+          </Card>
+
+          <Card padding="md" style={styles.dualStatCard}>
+            <View style={styles.dualStatHeader}>
+              <View style={[styles.dualIconCircle, { backgroundColor: '#FFECEB' }]}>
+                <TrendingDown size={16} color="#FF3B30" />
+              </View>
+              <Text style={styles.dualStatLabel}>Bad Decisions</Text>
+            </View>
+            <Text style={styles.dualStatValue}>
+              {formatMoneyShort(summary.badDecisionsFund, profile.currency)}
+            </Text>
+            <Text style={styles.dualStatSub}>
+              {summary.moodPurchaseCount > 0
+                ? `${summary.moodPurchaseCount} mood ${summary.moodPurchaseCount === 1 ? 'buy' : 'buys'}`
+                : 'overspend this month'}
+            </Text>
+          </Card>
+        </View>
+
+        {/* 7-Day Spend Strip */}
+        {last7Days.length > 0 ? (
+          <Card padding="md">
+            <View style={styles.progressHeader}>
+              <Text style={styles.progressTitle}>Last {last7Days.length} days</Text>
+              <Pressable onPress={() => onNavigate('activity')} style={styles.viewAllBtn}>
+                <Text style={styles.viewAllText}>Activity</Text>
+                <ChevronRight size={13} color="#007AFF" />
+              </Pressable>
+            </View>
+            <View style={styles.weekBarsRow}>
+              {(() => {
+                const maxVal = Math.max(
+                  ...last7Days.map((d) => Math.max(d.spent, d.dailyBudget)),
+                  1
+                );
+                return last7Days.map((entry) => {
+                  const heightPct = Math.max(6, Math.round((entry.spent / maxVal) * 100));
+                  const barColor = entry.isUnder ? '#34C759' : '#FF3B30';
+                  return (
+                    <View key={entry.date} style={styles.weekBarCol}>
+                      <View style={styles.weekBarTrack}>
+                        <View
+                          style={[
+                            styles.weekBarFill,
+                            { height: `${heightPct}%` as `${number}%`, backgroundColor: entry.spent > 0 ? barColor : '#E5E5EA' },
+                          ]}
+                        />
+                      </View>
+                      <Text style={[styles.weekBarDay, entry.isToday && styles.weekBarDayToday]}>
+                        {entry.isToday ? 'Today' : entry.day}
+                      </Text>
+                    </View>
+                  );
+                });
+              })()}
+            </View>
+          </Card>
+        ) : null}
+
+        {/* Smart Nudges */}
+        {smartNudges.length > 0 ? (
+          <Card padding="md" style={styles.insightCard}>
+            <Text style={styles.insightText}>💡 {smartNudges[0].message}</Text>
+          </Card>
+        ) : null}
+
         {/* Monthly Progress */}
         <Card padding="md">
           <View style={styles.progressHeader}>
@@ -195,13 +327,6 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             </Text>
           </View>
         </Card>
-
-        {/* Insights */}
-        {insights.length > 0 ? (
-          <Card padding="md" style={styles.insightCard}>
-            <Text style={styles.insightText}>💡 {insights[0]}</Text>
-          </Card>
-        ) : null}
 
         {/* Categories */}
         <View style={styles.section}>
@@ -334,6 +459,15 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </Card>
         </View>
       </ScrollView>
+
+      {dailyReport ? (
+        <NightlyReportModal
+          open={reportOpen}
+          onClose={() => setReportOpen(false)}
+          report={dailyReport}
+          currency={profile.currency}
+        />
+      ) : null}
     </View>
   );
 }
@@ -355,13 +489,17 @@ function MiniStat({ icon, label, value, color, bg }: { icon: React.ReactNode; la
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
+  },
+  scrollView: {
+    flex: 1,
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 16,
-    gap: 14,
+    gap: 16,
   },
   loadingContainer: {
     flex: 1,
@@ -371,7 +509,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: '#8E8E93',
-    fontSize: 14,
+    fontSize: 15,
   },
   header: {
     flexDirection: 'row',
@@ -383,12 +521,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   greeting: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     fontWeight: '500',
   },
   name: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '800',
     color: '#1C1C1E',
     letterSpacing: -0.4,
@@ -416,14 +554,73 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroCard: {
-    backgroundColor: '#007AFF',
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: 'rgba(0, 122, 255, 0.88)',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 16,
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+        } as ViewStyle)
+      : {}),
     shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.24,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  heroCardOver: {
+    backgroundColor: 'rgba(217, 48, 37, 0.9)',
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+    shadowColor: '#D93025',
+  },
+  heroSubLine: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.88)',
+    marginTop: 4,
+  },
+  heroProgressTrack: {
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.26)',
+    overflow: 'hidden',
+    marginTop: 16,
+  },
+  heroProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+  },
+  heroBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+  },
+  heroBalanceGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    flexWrap: 'wrap',
+  },
+  heroReportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  heroReportText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -432,7 +629,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   heroLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#EAF3FF',
   },
@@ -454,40 +651,42 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   heroBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#FFFFFF',
   },
   heroSalaryNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     backgroundColor: 'rgba(0, 0, 0, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
     alignSelf: 'flex-start',
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 4,
   },
   heroSalaryNoticeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#EAF3FF',
   },
   heroAmount: {
-    fontSize: 36,
+    fontSize: 40,
+    lineHeight: 48,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: -0.6,
+    letterSpacing: -1.2,
+    marginTop: 4,
   },
   heroRolloverBadge: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 8,
     alignSelf: 'flex-start',
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 4,
   },
   heroRolloverText: {
@@ -506,7 +705,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroMetaText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#EAF3FF',
     fontWeight: '500',
   },
@@ -517,7 +716,7 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   gridItem: {
     width: '48%',
@@ -541,7 +740,7 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
   },
   statValue: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -552,7 +751,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   progressTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -586,7 +785,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFE082',
   },
   insightText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#7A5200',
   },
   section: {
@@ -599,7 +798,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
     letterSpacing: -0.3,
@@ -610,7 +809,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   viewAllText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#007AFF',
   },
@@ -642,7 +841,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   categoryName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -670,7 +869,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: '#8E8E93',
-    fontSize: 13,
+    fontSize: 12,
     textAlign: 'center',
   },
   txnRow: {
@@ -695,7 +894,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   txnTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -705,7 +904,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   txnAmount: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -721,7 +920,7 @@ const styles = StyleSheet.create({
     borderColor: '#D8D6FF',
   },
   splitBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#5856D6',
   },
@@ -748,7 +947,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   duesTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -759,7 +958,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   duesBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#007AFF',
   },
@@ -768,5 +967,119 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
     marginTop: 2,
     fontWeight: '500',
+  },
+  todayCard: {
+    borderColor: '#E5E5EA',
+  },
+  todayCardOver: {
+    borderColor: '#FFD6D2',
+    backgroundColor: '#FFFAF9',
+  },
+  todaySub: {
+    fontSize: 12,
+    color: '#6E6E73',
+    marginTop: 2,
+  },
+  todayOverText: {
+    color: '#D93025',
+    fontWeight: '600',
+  },
+  reportLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  reportLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  recalcBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    backgroundColor: '#FFF4E5',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  recalcBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#9A5700',
+  },
+  dualStatRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  dualStatCard: {
+    flex: 1,
+  },
+  dualStatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  dualIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dualStatLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6E6E73',
+  },
+  dualStatValue: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#1C1C1E',
+    letterSpacing: -0.4,
+  },
+  dualStatSub: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  weekBarsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 8,
+    height: 80,
+  },
+  weekBarCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    height: '100%',
+  },
+  weekBarTrack: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 28,
+    backgroundColor: '#F2F2F7',
+    borderRadius: 8,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  weekBarFill: {
+    width: '100%',
+    borderRadius: 8,
+  },
+  weekBarDay: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8E8E93',
+  },
+  weekBarDayToday: {
+    color: '#007AFF',
+    fontWeight: '700',
   },
 });

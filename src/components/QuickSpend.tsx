@@ -11,11 +11,13 @@ import {
   ArrowDownLeft,
   Receipt,
   Wallet,
+  Sparkles,
 } from 'lucide-react-native';
 import { addDoc } from 'firebase/firestore';
 import { userCollection } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
+import { calculateBudgetSummary } from '@/lib/budget';
 import { formatMoney } from '@/lib/currencies';
 import { getCategoryIcon } from '@/lib/categories';
 import { Modal } from '@/components/ui/Modal';
@@ -86,7 +88,15 @@ function getCurrentTimeString() {
 
 export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const { user, profile } = useAuth();
-  const { categories, refreshTransactions, refreshDebts, loading: dataLoading } = useWorkspaceData();
+  const {
+    categories,
+    transactions,
+    recurring,
+    debts,
+    refreshTransactions,
+    refreshDebts,
+    loading: dataLoading,
+  } = useWorkspaceData();
 
   // Mode: Expense | Income | Split | Lend
   const [mode, setMode] = useState<TransactionMode>('expense');
@@ -113,6 +123,9 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const [peerDueDate, setPeerDueDate] = useState('');
   const [peerNotes, setPeerNotes] = useState('');
 
+  // Optional impulse / mood purchase flag
+  const [isMoodPurchase, setIsMoodPurchase] = useState(false);
+
   // UI status
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -130,6 +143,47 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
     const yourShare = Math.max(0, parsedTotal - friendsTotal);
     return { friendsTotal, yourShare };
   }, [parsedTotal, splitFriends]);
+
+  // Live daily budget impact preview (only for today's expense / split)
+  const budgetSummary = useMemo(
+    () => (profile ? calculateBudgetSummary(profile, recurring, transactions, debts) : null),
+    [profile, recurring, transactions, debts]
+  );
+
+  const impactPreview = useMemo(() => {
+    if (!profile || !budgetSummary || dateSelection !== 'today') return null;
+    if (mode !== 'expense' && mode !== 'split') return null;
+    const effectiveAmount = mode === 'split' ? splitStats.yourShare : parsedTotal;
+    if (effectiveAmount <= 0) return null;
+
+    const newSpentToday = budgetSummary.spentToday + effectiveAmount;
+    const newRemainingToday = budgetSummary.todayDailyBudget - newSpentToday;
+    const currency = profile.currency;
+
+    if (newRemainingToday >= 0) {
+      return {
+        isOver: false,
+        text: `After this: ${formatMoney(newRemainingToday, currency)} left in today's budget`,
+      };
+    }
+
+    const overBy = Math.abs(newRemainingToday);
+    const daysAfterToday = Math.max(
+      0,
+      (budgetSummary.isSalaryCredited ? budgetSummary.daysRemaining : (budgetSummary.daysUntilSalary || budgetSummary.daysRemaining)) - 1
+    );
+    const poolAfter = budgetSummary.isSalaryCredited
+      ? budgetSummary.safeToSpend - effectiveAmount
+      : Math.max(0, budgetSummary.currentBalance - effectiveAmount);
+    const nextDailyCap = daysAfterToday > 0 ? Math.max(0, poolAfter / daysAfterToday) : Math.max(0, poolAfter);
+
+    return {
+      isOver: true,
+      text: daysAfterToday > 0
+        ? `Over today's cap by ${formatMoney(overBy, currency)} → ${formatMoney(nextDailyCap, currency)}/day for remaining ${daysAfterToday}d`
+        : `Over today's cap by ${formatMoney(overBy, currency)}`,
+    };
+  }, [profile, budgetSummary, dateSelection, mode, parsedTotal, splitStats.yourShare]);
 
   function handleSplitEqually() {
     if (!parsedTotal || parsedTotal <= 0) return;
@@ -203,6 +257,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
           source: 'manual',
           date: txnDate,
           notes: null,
+          is_mood_purchase: isMoodPurchase,
           created_at: now,
           updated_at: now,
         });
@@ -225,6 +280,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
           source: 'manual',
           date: txnDate,
           notes: null,
+          is_mood_purchase: isMoodPurchase,
           created_at: now,
           updated_at: now,
         });
@@ -362,6 +418,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
     setPeerName('');
     setPeerDueDate('');
     setPeerNotes('');
+    setIsMoodPurchase(false);
     setMode('expense');
   }
 
@@ -449,6 +506,14 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
                 </Pressable>
               ))}
             </View>
+
+            {impactPreview ? (
+              <View style={[styles.impactPill, impactPreview.isOver ? styles.impactPillOver : styles.impactPillOk]}>
+                <Text style={[styles.impactPillText, impactPreview.isOver ? styles.impactPillTextOver : styles.impactPillTextOk]}>
+                  {impactPreview.text}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {/* ── Date & Time Section ── */}
@@ -524,6 +589,16 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
                 onChangeText={setMerchant}
                 style={styles.input}
               />
+
+              <Pressable
+                onPress={() => setIsMoodPurchase((prev) => !prev)}
+                style={[styles.moodToggle, isMoodPurchase && styles.moodToggleActive]}
+              >
+                <Sparkles size={15} color={isMoodPurchase ? '#FF9500' : '#8E8E93'} />
+                <Text style={[styles.moodToggleText, isMoodPurchase && styles.moodToggleTextActive]}>
+                  {isMoodPurchase ? 'Marked as mood / impulse purchase' : 'Mark as mood / impulse purchase'}
+                </Text>
+              </Pressable>
 
               {/* Category */}
               <View style={styles.section}>
@@ -1286,5 +1361,56 @@ const styles = StyleSheet.create({
   },
   submitBtnLend: {
     backgroundColor: '#FF9500',
+  },
+  impactPill: {
+    marginTop: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignSelf: 'stretch',
+  },
+  impactPillOk: {
+    backgroundColor: '#E7F9ED',
+    borderColor: '#B8EBC7',
+  },
+  impactPillOver: {
+    backgroundColor: '#FFECEB',
+    borderColor: '#FFCCC7',
+  },
+  impactPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  impactPillTextOk: {
+    color: '#1E8E3E',
+  },
+  impactPillTextOver: {
+    color: '#D93025',
+  },
+  moodToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F2F2F7',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  moodToggleActive: {
+    backgroundColor: '#FFF4E5',
+    borderColor: '#FF9500',
+  },
+  moodToggleText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#6E6E73',
+  },
+  moodToggleTextActive: {
+    color: '#C77000',
+    fontWeight: '600',
   },
 });

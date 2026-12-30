@@ -756,7 +756,7 @@ function RecurringEditorModal({ recurring, uid, categories, currency, onClose, o
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: 16,
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   title: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '800',
     color: '#1C1C1E',
     letterSpacing: -0.5,
@@ -774,7 +774,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   summaryTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   salaryPendingBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FF9500',
   },
@@ -807,16 +807,16 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   budgetRowLabel: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#6E6E73',
   },
   budgetRowSubLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 1,
   },
   budgetRowValue: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
   },
   boldValue: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
   },
   divider: {
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -880,7 +880,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     fontStyle: 'italic',
   },
@@ -906,12 +906,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   categoryName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
   categoryAmount: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#6E6E73',
   },
@@ -951,7 +951,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   recName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -965,7 +965,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#5856D615',
   },
   loanBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#5856D6',
   },
@@ -976,7 +976,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FF950020',
   },
   pausedBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#FF9500',
   },
@@ -987,7 +987,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FF3B3020',
   },
   expiredBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#FF3B30',
   },
@@ -1011,7 +1011,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   emiProgressText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#5856D6',
     fontWeight: '600',
   },
@@ -1022,11 +1022,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   dateRangeText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
   },
   dateDot: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#8E8E93',
   },
   actionBtn: {
@@ -1039,7 +1039,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#3C3C43',
   },
@@ -1049,7 +1049,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   toggleTextBtn: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#007AFF',
     fontWeight: '600',
   },
@@ -1068,7 +1068,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   loanToggleLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#5856D6',
   },
@@ -1135,7 +1135,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   freqCardTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -1144,7 +1144,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   freqCardDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 2,
   },
@@ -1167,7 +1167,7 @@ const styles = StyleSheet.create({
     borderColor: '#007AFF',
   },
   catChipText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6E6E73',
   },
   catChipTextSelected: {

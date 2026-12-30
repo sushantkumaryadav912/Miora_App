@@ -80,15 +80,74 @@ export async function sendNotification(title: string, body: string) {
   }
 }
 
-export async function scheduleDailyReminderNotification() {
+const NIGHTLY_REPORT_ID_KEY = 'nightly-behavior-report';
+
+export async function cancelNightlyBehaviorReport(): Promise<void> {
+  if (Platform.OS === 'web' || !Notifications) return;
   try {
-    await sendNotification(
-      'Daily Reminders Enabled 🔔',
-      'You will receive daily prompts every evening at 8:00 PM to log your expenses.'
-    );
+    if (typeof Notifications.getAllScheduledNotificationsAsync === 'function' &&
+        typeof Notifications.cancelScheduledNotificationAsync === 'function') {
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      for (const req of scheduled) {
+        if (req.identifier === NIGHTLY_REPORT_ID_KEY || req.content?.data?.type === 'nightly_report') {
+          await Notifications.cancelScheduledNotificationAsync(req.identifier);
+        }
+      }
+    }
   } catch (err) {
-    console.warn('Failed to schedule daily reminder:', err);
+    console.warn('Failed to cancel previous nightly report notification:', err);
   }
+}
+
+/**
+ * Schedules the daily Nightly Behavior Report local notification (default 11:00 PM / 23:00).
+ * Replaces any previously scheduled nightly report so duplicates never pile up.
+ */
+export async function scheduleNightlyBehaviorReport(options?: {
+  hour?: number;
+  minute?: number;
+  title?: string;
+  body?: string;
+}): Promise<boolean> {
+  const hour = options?.hour ?? 23;
+  const minute = options?.minute ?? 0;
+  const title = options?.title ?? '11 PM Daily Report';
+  const body = options?.body ?? 'Tap to check today’s spending vs. your daily budget.';
+
+  if (Platform.OS === 'web' || !Notifications) {
+    return false;
+  }
+
+  try {
+    const granted = await requestNotificationPermission();
+    if (!granted) return false;
+    if (typeof Notifications.scheduleNotificationAsync !== 'function') return false;
+
+    await cancelNightlyBehaviorReport();
+
+    await Notifications.scheduleNotificationAsync({
+      identifier: NIGHTLY_REPORT_ID_KEY,
+      content: {
+        title,
+        body,
+        sound: true,
+        data: { type: 'nightly_report' },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour,
+        minute,
+      },
+    });
+    return true;
+  } catch (err) {
+    console.warn('Failed to schedule nightly behavior report:', err);
+    return false;
+  }
+}
+
+export async function scheduleDailyReminderNotification() {
+  await scheduleNightlyBehaviorReport({ hour: 23, minute: 0 });
 }
 
 export async function scheduleBudgetAlertNotification() {

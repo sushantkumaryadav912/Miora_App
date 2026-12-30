@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
   },
   stepSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6E6E73',
     marginTop: 2,
   },
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#6E6E73',
   },
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EAF3FF',
   },
   salaryDayPillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#6E6E73',
   },
@@ -431,12 +431,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#EAF3FF',
   },
   currencySymbol: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: 'bold',
     color: '#1C1C1E',
   },
   currencyCode: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#6E6E73',
     marginTop: 2,
   },
@@ -447,7 +447,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   catsDesc: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6E6E73',
     marginBottom: 4,
   },
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
   },
   catName: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   reviewTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
     marginBottom: 12,
@@ -493,11 +493,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   reviewLabel: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6E6E73',
   },
   reviewValue: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },

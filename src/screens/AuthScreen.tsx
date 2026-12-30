@@ -704,13 +704,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   appName: {
-    fontSize: 32,
+    fontSize: 40,
     fontWeight: '800',
     color: '#1C1C1E',
     letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#8E8E93',
     marginTop: 4,
   },
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
   },
   termsText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 12,
     color: '#3C3C43',
     lineHeight: 18,
   },
@@ -797,7 +797,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   errorText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#FF3B30',
     textAlign: 'center',
     fontWeight: '500',
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   switchText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#007AFF',
     fontWeight: '500',
   },
@@ -837,12 +837,12 @@ const legalStyles = StyleSheet.create({
     minWidth: 60,
   },
   backText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#007AFF',
     fontWeight: '500',
   },
   title: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
     flex: 1,
@@ -873,7 +873,7 @@ const legalStyles = StyleSheet.create({
     marginBottom: 6,
   },
   body: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#3C3C43',
     lineHeight: 21,
   },

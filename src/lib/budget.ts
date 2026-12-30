@@ -1,10 +1,136 @@
-import type { Transaction, RecurringExpense, Profile, Category, BudgetSummary, CategorySpending, Debt } from '@/types';
+import type {
+  Transaction,
+  RecurringExpense,
+  Profile,
+  Category,
+  BudgetSummary,
+  CategorySpending,
+  Debt,
+  DailyBudgetEntry,
+} from '@/types';
 import { getDaysRemainingInMonth } from './format';
 
-export function isCurrentMonth(dateStr: string): boolean {
+export function getDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getTxnDateKey(dateStr: string): string {
+  if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
+    return dateStr.slice(0, 10);
+  }
   const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return getDateKey(new Date());
+  return getDateKey(d);
+}
+
+export function isToday(dateStr: string): boolean {
+  return getTxnDateKey(dateStr) === getDateKey(new Date());
+}
+
+export function getPersonalAmount(t: Transaction): number {
+  return t.is_split && typeof t.user_share === 'number' ? t.user_share : t.amount || 0;
+}
+
+export function isCurrentMonth(dateStr: string): boolean {
+  const key = getTxnDateKey(dateStr);
   const now = new Date();
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return key.startsWith(yearMonth);
+}
+
+export function isBeforeTodayInCurrentMonth(dateStr: string): boolean {
+  const key = getTxnDateKey(dateStr);
+  const todayKey = getDateKey(new Date());
+  return isCurrentMonth(dateStr) && key < todayKey;
+}
+
+export function getDaysInMonth(date: Date = new Date()): number {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+}
+
+export function getMonthlyCommittedMoney(recurring: RecurringExpense[]): number {
+  const todayStr = getDateKey(new Date());
+  return recurring
+    .filter((r) => {
+      if (r.is_paused) return false;
+      if (r.start_date && r.start_date > todayStr) return false;
+      if (r.end_date && r.end_date < todayStr) return false;
+      return true;
+    })
+    .reduce((sum, r) => {
+      let monthlyEquivalent = r.amount || 0;
+      if (r.frequency === 'weekly') {
+        monthlyEquivalent = (r.amount || 0) * 4.33;
+      } else if (r.frequency === '28_days') {
+        monthlyEquivalent = ((r.amount || 0) / 28) * 30.41;
+      } else if (r.frequency === 'yearly') {
+        monthlyEquivalent = (r.amount || 0) / 12;
+      }
+      return sum + monthlyEquivalent;
+    }, 0);
+}
+
+/**
+ * Calculates day-by-day spend vs. dynamically recalculated daily budget
+ * from the 1st of the current month through today.
+ */
+export function calculateDailyHistory(
+  profile: Profile,
+  recurring: RecurringExpense[],
+  transactions: Transaction[]
+): DailyBudgetEntry[] {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const currentDay = now.getDate();
+  const totalDays = getDaysInMonth(now);
+  const todayKey = getDateKey(now);
+
+  const extraIncome = transactions
+    .filter((t) => t.type === 'income' && isCurrentMonth(t.date))
+    .reduce((sum, t) => sum + (t.amount || 0), 0);
+  const monthlyTotal = (profile.monthly_amount || 0) + extraIncome;
+  const protectedMoney = (profile.savings_amount || 0) + (profile.emergency_monthly || 0);
+  const committedMoney = getMonthlyCommittedMoney(recurring);
+  const rolloverAmount = calculateRolloverSurplus(profile, recurring, transactions);
+  const monthlyPool = monthlyTotal + rolloverAmount - protectedMoney - committedMoney;
+
+  const spendByDay: Record<string, number> = {};
+  transactions.forEach((t) => {
+    if (t.type !== 'expense' || !isCurrentMonth(t.date)) return;
+    const key = getTxnDateKey(t.date);
+    spendByDay[key] = (spendByDay[key] || 0) + getPersonalAmount(t);
+  });
+
+  const entries: DailyBudgetEntry[] = [];
+  let runningSpent = 0;
+
+  for (let day = 1; day <= currentDay; day++) {
+    const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const daysRemainingFromDay = totalDays - day + 1;
+    const dailyBudget = daysRemainingFromDay > 0
+      ? Math.max(0, (monthlyPool - runningSpent) / daysRemainingFromDay)
+      : 0;
+    const spent = spendByDay[dateKey] || 0;
+    const delta = dailyBudget - spent;
+
+    entries.push({
+      date: dateKey,
+      day,
+      spent,
+      dailyBudget,
+      delta,
+      isUnder: spent <= dailyBudget + 0.01,
+      isToday: dateKey === todayKey,
+    });
+
+    runningSpent += spent;
+  }
+
+  return entries;
 }
 
 /**
@@ -87,10 +213,7 @@ export function calculateBudgetSummary(
     .reduce((sum, t) => sum + (t.amount || 0), 0);
   const allTimeExpense = transactions
     .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => {
-      const amt = (t.is_split && typeof t.user_share === 'number') ? t.user_share : (t.amount || 0);
-      return sum + amt;
-    }, 0);
+    .reduce((sum, t) => sum + getPersonalAmount(t), 0);
   const currentBalance = initialBalance + allTimeIncome - allTimeExpense;
 
   // Salary Schedule & Payday timing
@@ -119,36 +242,23 @@ export function calculateBudgetSummary(
 
   const monthlyTotal = salaryAmount + extraIncome;
   const protectedMoney = (profile.savings_amount || 0) + (profile.emergency_monthly || 0);
-  const todayStr = new Date().toISOString().split('T')[0];
-
-  const committedMoney = recurring
-    .filter((r) => {
-      if (r.is_paused) return false;
-      if (r.start_date && r.start_date > todayStr) return false;
-      if (r.end_date && r.end_date < todayStr) return false;
-      return true;
-    })
-    .reduce((sum, r) => {
-      let monthlyEquivalent = r.amount || 0;
-      if (r.frequency === 'weekly') {
-        monthlyEquivalent = (r.amount || 0) * 4.33;
-      } else if (r.frequency === '28_days') {
-        monthlyEquivalent = ((r.amount || 0) / 28) * 30.41;
-      } else if (r.frequency === 'yearly') {
-        monthlyEquivalent = (r.amount || 0) / 12;
-      }
-      return sum + monthlyEquivalent;
-    }, 0);
+  const committedMoney = getMonthlyCommittedMoney(recurring);
 
   // If a transaction is split, count user's net share rather than the gross bill
   const spent = transactions
     .filter((t) => t.type === 'expense' && isCurrentMonth(t.date))
-    .reduce((sum, t) => {
-      const amt = (t.is_split && typeof t.user_share === 'number') ? t.user_share : (t.amount || 0);
-      return sum + amt;
-    }, 0);
+    .reduce((sum, t) => sum + getPersonalAmount(t), 0);
+
+  const spentToday = transactions
+    .filter((t) => t.type === 'expense' && isToday(t.date))
+    .reduce((sum, t) => sum + getPersonalAmount(t), 0);
+
+  const spentBeforeToday = transactions
+    .filter((t) => t.type === 'expense' && isBeforeTodayInCurrentMonth(t.date))
+    .reduce((sum, t) => sum + getPersonalAmount(t), 0);
 
   const rolloverAmount = calculateRolloverSurplus(profile, recurring, transactions);
+  const monthlyPool = monthlyTotal + rolloverAmount - protectedMoney - committedMoney;
 
   // When salary is credited, safeToSpend reflects the full month's planned model.
   // When salary is NOT yet credited, the user is living on their actual liquid cash (currentBalance).
@@ -156,7 +266,7 @@ export function calculateBudgetSummary(
   let dailySafeBeforeSalary: number | undefined;
 
   if (isSalaryCredited) {
-    safeToSpend = monthlyTotal + rolloverAmount - protectedMoney - committedMoney - spent;
+    safeToSpend = monthlyPool - spent;
   } else {
     // Available liquid cash in hand
     safeToSpend = Math.max(0, currentBalance);
@@ -166,9 +276,61 @@ export function calculateBudgetSummary(
   }
 
   const daysRemaining = getDaysRemainingInMonth();
-  const dailySafeSpending = (!isSalaryCredited && daysUntilSalary > 0 && dailySafeBeforeSalary !== undefined)
-    ? dailySafeBeforeSalary
-    : (daysRemaining > 0 ? safeToSpend / daysRemaining : 0);
+  const totalDaysInMonth = getDaysInMonth(now);
+
+  // Dynamic daily budget recalculation
+  let baseDailyBudget = 0;
+  let todayDailyBudget = 0;
+  let daysAfterToday = 0;
+  let poolAfterToday = 0;
+
+  if (isSalaryCredited) {
+    baseDailyBudget = totalDaysInMonth > 0 ? Math.max(0, monthlyPool / totalDaysInMonth) : 0;
+    todayDailyBudget = daysRemaining > 0 ? Math.max(0, (monthlyPool - spentBeforeToday) / daysRemaining) : 0;
+    daysAfterToday = Math.max(0, daysRemaining - 1);
+    poolAfterToday = monthlyPool - spentBeforeToday - spentToday;
+  } else {
+    const preSalaryDays = daysUntilSalary > 0 ? daysUntilSalary : daysRemaining;
+    const cashStartOfToday = Math.max(0, currentBalance + spentToday);
+    baseDailyBudget = preSalaryDays > 0 ? cashStartOfToday / preSalaryDays : 0;
+    todayDailyBudget = baseDailyBudget;
+    daysAfterToday = Math.max(0, preSalaryDays - 1);
+    poolAfterToday = currentBalance;
+  }
+
+  const remainingToday = todayDailyBudget - spentToday;
+  const todayPercentUsed = todayDailyBudget > 0
+    ? (spentToday / todayDailyBudget) * 100
+    : spentToday > 0 ? 100 : 0;
+  const isOverspentToday = spentToday > todayDailyBudget + 0.01;
+  const overspentTodayAmount = isOverspentToday ? spentToday - todayDailyBudget : 0;
+  const tomorrowDailyBudget = daysAfterToday > 0
+    ? Math.max(0, poolAfterToday / daysAfterToday)
+    : Math.max(0, poolAfterToday);
+
+  const dailySafeSpending = isOverspentToday ? tomorrowDailyBudget : todayDailyBudget;
+
+  // Streak & Bad Decisions Fund from current month's daily history
+  const dailyHistory = calculateDailyHistory(profile, recurring, transactions);
+  const badDecisionsFund = dailyHistory.reduce(
+    (sum, entry) => sum + (entry.spent > entry.dailyBudget ? entry.spent - entry.dailyBudget : 0),
+    0
+  );
+
+  let currentStreak = 0;
+  for (let i = dailyHistory.length - 1; i >= 0; i--) {
+    if (dailyHistory[i].isUnder) {
+      currentStreak += 1;
+    } else {
+      break;
+    }
+  }
+
+  const moodTxns = transactions.filter(
+    (t) => t.type === 'expense' && isCurrentMonth(t.date) && t.is_mood_purchase
+  );
+  const moodPurchaseCount = moodTxns.length;
+  const moodPurchaseTotal = moodTxns.reduce((sum, t) => sum + getPersonalAmount(t), 0);
 
   let netDebtsReceivable = 0;
   let netDebtsPayable = 0;
@@ -200,6 +362,18 @@ export function calculateBudgetSummary(
     daysUntilSalary,
     salaryAmount,
     dailySafeBeforeSalary,
+    baseDailyBudget,
+    todayDailyBudget,
+    spentToday,
+    remainingToday,
+    todayPercentUsed,
+    isOverspentToday,
+    overspentTodayAmount,
+    tomorrowDailyBudget,
+    currentStreak,
+    badDecisionsFund,
+    moodPurchaseCount,
+    moodPurchaseTotal,
   };
 }
 

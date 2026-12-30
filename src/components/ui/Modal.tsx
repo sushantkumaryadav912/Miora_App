@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Modal as RNModal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, type DimensionValue } from 'react-native';
+import { Modal as RNModal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, type DimensionValue, type ViewStyle } from 'react-native';
 import { X } from 'lucide-react-native';
 
 type ModalProps = {
@@ -26,11 +26,20 @@ export function Modal({ open, onClose, title, children, footer, heightPercent }:
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
+        style={[
+          styles.overlay,
+          Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as ViewStyle) : null,
+        ]}
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
 
-        <View style={[styles.content, contentStyleOverrides]}>
+        <View
+          style={[
+            styles.content,
+            Platform.OS === 'web' ? ({ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' } as ViewStyle) : null,
+            contentStyleOverrides,
+          ]}
+        >
           <View style={styles.handleBar} />
 
           {title ? (
@@ -63,7 +72,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    backgroundColor: 'rgba(15, 23, 42, 0.28)',
   },
   backdrop: {
     position: 'absolute',
@@ -73,7 +82,7 @@ const styles = StyleSheet.create({
     right: 0,
   },
   content: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '90%',
@@ -81,11 +90,11 @@ const styles = StyleSheet.create({
     maxWidth: 540,
     alignSelf: 'center',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: 'rgba(255, 255, 255, 0.9)',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
     elevation: 8,
   },
   handleBar: {
@@ -107,7 +116,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F2F2F7',
   },
   title: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
     letterSpacing: -0.3,

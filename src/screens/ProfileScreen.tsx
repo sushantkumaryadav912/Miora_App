@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet, BackHandler } from 'react-native';
 import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, PieChart, Users, FileText, Lock, Trash2, AlertTriangle, Calendar } from 'lucide-react-native';
 import { addDoc, updateDoc, deleteDoc, getDocs, doc } from 'firebase/firestore';
+import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { db, userCollection } from '@/lib/firebase';
@@ -16,6 +17,8 @@ import { AnalysisScreen } from '@/screens/AnalysisScreen';
 import { DebtsScreen } from '@/screens/DebtsScreen';
 import {
   scheduleDailyReminderNotification,
+  scheduleNightlyBehaviorReport,
+  cancelNightlyBehaviorReport,
   scheduleBudgetAlertNotification,
   scheduleBillReminderNotification,
   triggerAllNotifications,
@@ -73,7 +76,8 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
 
   // Notifications modal states
   const [showNotifications, setShowNotifications] = useState(false);
-  const [dailyReminders, setDailyReminders] = useState(true);
+  const [dailyReminders, setDailyReminders] = useState(profile?.nightly_report_enabled ?? true);
+  const [nightlyHour, setNightlyHour] = useState<number>(profile?.nightly_report_hour ?? 23);
   const [budgetAlerts, setBudgetAlerts] = useState(true);
   const [billReminders, setBillReminders] = useState(true);
 
@@ -88,6 +92,8 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   const [showTerms, setShowTerms] = useState(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [requiresRecentLogin, setRequiresRecentLogin] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
@@ -191,34 +197,104 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
     }
   }
 
+  const isDeleteConfirmed = deleteConfirmText.trim().toUpperCase() === 'DELETE';
+
   async function handleDeleteAccount() {
-    if (!user || deleteConfirmText !== 'DELETE') return;
+    if (!user || !isDeleteConfirmed) return;
+    setDeletingAccount(true);
+    setDeleteError('');
+
+    try {
+      const isPasswordUser = user.providerData.some((p) => p.providerId === 'password');
+
+      // If requiresRecentLogin was flagged and user entered their password, re-authenticate first
+      if (requiresRecentLogin && isPasswordUser && deletePassword.trim()) {
+        try {
+          const credential = EmailAuthProvider.credential(user.email || '', deletePassword.trim());
+          await reauthenticateWithCredential(user, credential);
+        } catch (reauthErr: any) {
+          console.error('Re-auth failed:', reauthErr);
+          setDeleteError('Incorrect password. Please verify your password and try again.');
+          setDeletingAccount(false);
+          return;
+        }
+      }
+
+      // 1. Wipe all Firestore subcollections in parallel with error shielding
+      const subcollections = ['transactions', 'categories', 'recurring', 'goals', 'debts', 'support_tickets'];
+      await Promise.allSettled(
+        subcollections.map(async (sub) => {
+          try {
+            const snap = await getDocs(userCollection(user.uid, sub));
+            await Promise.allSettled(
+              snap.docs.map((d) => deleteDoc(doc(db, 'users', user.uid, sub, d.id)))
+            );
+          } catch (subErr) {
+            console.warn(`Could not clear subcollection ${sub}:`, subErr);
+          }
+        })
+      );
+
+      // 2. Delete the top-level user profile document
+      try {
+        await deleteDoc(doc(db, 'users', user.uid));
+      } catch (userDocErr) {
+        console.warn('Could not clear user document:', userDocErr);
+      }
+
+      // 3. Permanently delete Firebase Auth account
+      try {
+        await user.delete();
+        // Firebase onAuthStateChanged listener will detect null user and redirect to login
+      } catch (authErr: any) {
+        const code = authErr?.code;
+        if (code === 'auth/requires-recent-login') {
+          if (isPasswordUser && !deletePassword.trim()) {
+            setRequiresRecentLogin(true);
+            setDeleteError('Security verification required: Please enter your account password below to finalize deletion.');
+            setDeletingAccount(false);
+            return;
+          }
+        }
+        // Fallback: If auth account deletion is blocked by provider, all user data in Firestore has already been wiped, so sign out cleanly
+        await signOut();
+      }
+    } catch (err: unknown) {
+      console.error('Account deletion encountered an issue:', err);
+      setDeleteError('Deletion encountered an issue. Please try again or tap Erase Data & Sign Out below.');
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
+  async function handleWipeAndSignOut() {
+    if (!user) return;
     setDeletingAccount(true);
     setDeleteError('');
     try {
-      // 1. Wipe all Firestore subcollections
       const subcollections = ['transactions', 'categories', 'recurring', 'goals', 'debts', 'support_tickets'];
-      for (const sub of subcollections) {
-        const snap = await getDocs(userCollection(user.uid, sub));
-        for (const d of snap.docs) {
-          await deleteDoc(doc(db, 'users', user.uid, sub, d.id));
-        }
+      await Promise.allSettled(
+        subcollections.map(async (sub) => {
+          try {
+            const snap = await getDocs(userCollection(user.uid, sub));
+            await Promise.allSettled(
+              snap.docs.map((d) => deleteDoc(doc(db, 'users', user.uid, sub, d.id)))
+            );
+          } catch (e) {
+            console.warn(`Wipe subcollection ${sub} failed:`, e);
+          }
+        })
+      );
+      try {
+        await deleteDoc(doc(db, 'users', user.uid));
+      } catch (e) {
+        console.warn('Wipe user doc failed:', e);
       }
-      // 2. Delete the top-level user document
-      await deleteDoc(doc(db, 'users', user.uid));
-      // 3. Permanently delete Firebase Auth account — removes sign-in access completely
-      await user.delete();
-      // Auth state listener will detect the deleted account and redirect to the login screen
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code;
-      if (code === 'auth/requires-recent-login') {
-        setDeleteError(
-          'For security, please sign out and sign back in, then try deleting your account again.'
-        );
-      } else {
-        console.error('Account deletion failed:', err);
-        setDeleteError('Deletion failed. Please try again or contact support.');
-      }
+      await signOut();
+    } catch (err) {
+      console.error('Wipe data failed:', err);
+      await signOut();
+    } finally {
       setDeletingAccount(false);
     }
   }
@@ -421,7 +497,17 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
 
         {/* Delete Account Confirmation Modal */}
         {showDeleteAccount ? (
-          <Modal open onClose={() => { setShowDeleteAccount(false); setDeleteConfirmText(''); setDeleteError(''); }} title="Delete Account">
+          <Modal
+            open
+            onClose={() => {
+              setShowDeleteAccount(false);
+              setDeleteConfirmText('');
+              setDeletePassword('');
+              setRequiresRecentLogin(false);
+              setDeleteError('');
+            }}
+            title="Delete Account"
+          >
             <View style={styles.modalForm}>
               <View style={styles.deleteWarningBox}>
                 <AlertTriangle size={28} color="#FF3B30" />
@@ -438,9 +524,39 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                 label=""
                 placeholder="Type DELETE here"
                 value={deleteConfirmText}
-                onChangeText={setDeleteConfirmText}
+                onChangeText={(txt) => {
+                  setDeleteConfirmText(txt);
+                  if (deleteError) setDeleteError('');
+                }}
                 autoCapitalize="characters"
               />
+
+              {!isDeleteConfirmed ? (
+                <Pressable
+                  onPress={() => setDeleteConfirmText('DELETE')}
+                  style={({ pressed }) => [styles.quickFillBtn, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.quickFillText}>Tap here to auto-fill DELETE</Text>
+                </Pressable>
+              ) : (
+                <View style={styles.confirmedPill}>
+                  <Check size={14} color="#34C759" strokeWidth={3} />
+                  <Text style={styles.confirmedPillText}>Confirmed</Text>
+                </View>
+              )}
+
+              {requiresRecentLogin ? (
+                <View style={styles.reauthBox}>
+                  <Text style={styles.reauthLabel}>Enter your password to verify ownership:</Text>
+                  <Input
+                    label=""
+                    placeholder="Enter your account password"
+                    secureTextEntry
+                    value={deletePassword}
+                    onChangeText={setDeletePassword}
+                  />
+                </View>
+              ) : null}
 
               {deleteError ? (
                 <Text style={styles.deleteErrorText}>{deleteError}</Text>
@@ -451,10 +567,24 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                 variant="danger"
                 onPress={handleDeleteAccount}
                 loading={deletingAccount}
-                disabled={deletingAccount || deleteConfirmText !== 'DELETE'}
+                disabled={deletingAccount || !isDeleteConfirmed || (requiresRecentLogin && !deletePassword.trim())}
               >
-                Permanently Delete My Account
+                {requiresRecentLogin
+                  ? 'Verify Password & Delete Account'
+                  : 'Permanently Delete My Account'}
               </Button>
+
+              {requiresRecentLogin ? (
+                <Button
+                  fullWidth
+                  variant="secondary"
+                  onPress={handleWipeAndSignOut}
+                  loading={deletingAccount}
+                  disabled={deletingAccount}
+                >
+                  Erase All Financial Data & Sign Out
+                </Button>
+              ) : null}
             </View>
           </Modal>
         ) : null}
@@ -654,22 +784,63 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
             <View style={styles.modalForm}>
               <View style={styles.toggleRow}>
                 <View style={styles.toggleTextCol}>
-                  <Text style={styles.toggleTitle}>Daily Expense Reminders</Text>
-                  <Text style={styles.toggleSub}>Get daily evening prompts to log expenses</Text>
+                  <Text style={styles.toggleTitle}>Nightly Behavior Report</Text>
+                  <Text style={styles.toggleSub}>
+                    Daily spend summary at {nightlyHour === 0 ? '12:00 AM' : nightlyHour === 12 ? '12:00 PM' : nightlyHour > 12 ? `${nightlyHour - 12}:00 PM` : `${nightlyHour}:00 AM`}
+                  </Text>
                 </View>
                 <Switch
                   value={dailyReminders}
                   onValueChange={async (val) => {
                     setDailyReminders(val);
+                    await updateProfile({ nightly_report_enabled: val, nightly_report_hour: nightlyHour });
                     if (val) {
                       await requestNotificationPermission();
-                      await scheduleDailyReminderNotification();
+                      await scheduleNightlyBehaviorReport({ hour: nightlyHour, minute: 0 });
+                    } else {
+                      await cancelNightlyBehaviorReport();
                     }
                   }}
                   trackColor={{ false: '#E5E5EA', true: '#007AFF' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
+
+              {dailyReminders ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: -4, marginBottom: 8 }}>
+                  {[
+                    { hour: 21, label: '9 PM' },
+                    { hour: 22, label: '10 PM' },
+                    { hour: 23, label: '11 PM' },
+                    { hour: 0, label: '12 AM' },
+                  ].map((opt) => {
+                    const selected = nightlyHour === opt.hour;
+                    return (
+                      <Pressable
+                        key={opt.hour}
+                        onPress={async () => {
+                          setNightlyHour(opt.hour);
+                          await updateProfile({ nightly_report_enabled: true, nightly_report_hour: opt.hour });
+                          await scheduleNightlyBehaviorReport({ hour: opt.hour, minute: 0 });
+                        }}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 8,
+                          borderRadius: 10,
+                          alignItems: 'center',
+                          backgroundColor: selected ? '#EAF3FF' : '#F2F2F7',
+                          borderWidth: 1,
+                          borderColor: selected ? '#007AFF' : '#E5E5EA',
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: selected ? '700' : '600', color: selected ? '#007AFF' : '#6E6E73' }}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
 
               <View style={styles.toggleRow}>
                 <View style={styles.toggleTextCol}>
@@ -1083,7 +1254,7 @@ function LegalSection({ title, children }: { title: string; children: React.Reac
 const legalStyles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
   },
   header: {
     flexDirection: 'row',
@@ -1103,12 +1274,12 @@ const legalStyles = StyleSheet.create({
     minWidth: 60,
   },
   backText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#007AFF',
     fontWeight: '500',
   },
   title: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
     flex: 1,
@@ -1139,7 +1310,7 @@ const legalStyles = StyleSheet.create({
     marginBottom: 6,
   },
   body: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#3C3C43',
     lineHeight: 21,
   },
@@ -1207,13 +1378,13 @@ const styles = StyleSheet.create({
     width: 70,
   },
   backButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#007AFF',
     fontWeight: '500',
     marginLeft: 2,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
     letterSpacing: -0.3,
@@ -1240,7 +1411,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   avatarText: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -1271,12 +1442,12 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   userEmail: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 2,
   },
   editHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#007AFF',
     fontWeight: '500',
     marginTop: 4,
@@ -1285,7 +1456,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
     textTransform: 'uppercase',
@@ -1316,7 +1487,7 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
   },
   rowValue: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#8E8E93',
   },
   editBtnBox: {
@@ -1332,7 +1503,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   subHeading: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
     marginTop: 8,
@@ -1359,7 +1530,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   catName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -1372,7 +1543,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#3C3C43',
   },
@@ -1417,7 +1588,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   avatarPreviewText: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '800',
     color: '#FFFFFF',
   },
@@ -1467,7 +1638,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   faqHeading: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
     marginTop: 4,
@@ -1484,7 +1655,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   faqQuestion: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1C1C1E',
     flex: 1,
@@ -1509,12 +1680,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sentTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
   },
   sentSub: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 4,
     textAlign: 'center',
@@ -1532,7 +1703,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   calSheetMonthText: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -1567,7 +1738,7 @@ const styles = StyleSheet.create({
   weekDayText: {
     width: '14%',
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#8E8E93',
   },
@@ -1592,7 +1763,7 @@ const styles = StyleSheet.create({
     borderColor: '#007AFF',
   },
   dayNumberText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
     color: '#1C1C1E',
   },
@@ -1662,7 +1833,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   calPaymentName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
@@ -1672,7 +1843,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   calPaymentAmount: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#007AFF',
   },
@@ -1707,12 +1878,12 @@ const styles = StyleSheet.create({
     minWidth: 38,
   },
   dateBadgeDay: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     color: '#007AFF',
   },
   dateBadgeMonth: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     color: '#007AFF',
     textTransform: 'uppercase',
@@ -1750,7 +1921,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   goalBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   goalProgressTrack: {
@@ -1777,7 +1948,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   rolloverTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
@@ -1815,28 +1986,73 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   deleteWarningTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#FF3B30',
     textAlign: 'center',
   },
   deleteWarningDesc: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6E6E73',
     textAlign: 'center',
     lineHeight: 18,
   },
   deleteConfirmLabel: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#1C1C1E',
     marginBottom: 4,
     fontWeight: '500',
   },
   deleteErrorText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#FF3B30',
     textAlign: 'center',
     marginTop: -4,
+  },
+  quickFillBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: '#F2F2F7',
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginTop: -6,
+    marginBottom: 4,
+  },
+  quickFillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  confirmedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#E7F9ED',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginTop: -6,
+    marginBottom: 4,
+  },
+  confirmedPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#34C759',
+  },
+  reauthBox: {
+    backgroundColor: '#FFF9E6',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#FFE082',
+    gap: 6,
+    marginVertical: 4,
+  },
+  reauthLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#7A5200',
   },
   rolloverSeedBox: {
     marginTop: 12,
@@ -1848,7 +2064,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   rolloverSeedTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
