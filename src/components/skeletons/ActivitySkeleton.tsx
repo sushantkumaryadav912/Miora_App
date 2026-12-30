@@ -11,7 +11,7 @@ export function ActivitySkeleton() {
         showsVerticalScrollIndicator={false}
       >
         <Skeleton width={120} height={32} style={{ marginBottom: 4 }} />
-        <Skeleton width="100%" height={48} borderRadius={12} style={{ marginBottom: 6 }} />
+        <Skeleton width="100%" height={48} borderRadius={12} style={{ marginBottom: 8 }} />
 
         {/* Filter pills skeleton */}
         <View style={styles.pillsRow}>
@@ -30,7 +30,7 @@ export function ActivitySkeleton() {
                 <View key={itemKey} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
                   <Skeleton width={38} height={38} borderRadius={10} />
                   <View style={styles.txnDetails}>
-                    <Skeleton width={130} height={15} style={{ marginBottom: 6 }} />
+                    <Skeleton width={130} height={15} style={{ marginBottom: 8 }} />
                     <Skeleton width={80} height={12} />
                   </View>
                   <Skeleton width={60} height={16} />
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 14,
+    gap: 16,
   },
   pillsRow: {
     flexDirection: 'row',
@@ -61,13 +61,13 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   groupItem: {
-    gap: 6,
+    gap: 8,
   },
   txnRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 12,
     gap: 12,
   },
   txnBorder: {

@@ -199,19 +199,19 @@ const styles = StyleSheet.create({
     color: '#C77000',
   },
   heroSpent: {
-    fontSize: 32,
+    fontSize: 40,
     fontWeight: '800',
     color: '#1C1C1E',
     letterSpacing: -0.8,
   },
   heroCap: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#6E6E73',
-    marginTop: 2,
+    marginTop: 4,
   },
   verdict: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#3A3A3C',
     marginTop: 8,
     lineHeight: 20,
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   },
   recalcText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 12,
     color: '#7A4B00',
     lineHeight: 18,
   },
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   highlightLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
     textTransform: 'uppercase',
@@ -265,10 +265,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   highlightValue: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#6E6E73',
-    marginTop: 2,
+    marginTop: 4,
   },
   section: {
     gap: 8,
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
   },
   list: {
@@ -305,12 +305,12 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   catName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1C1C1E',
   },
   catAmount: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#6E6E73',
   },

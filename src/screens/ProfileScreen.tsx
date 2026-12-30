@@ -11,7 +11,9 @@ import { getInitials } from '@/lib/format';
 import { getCategoryIcon, CATEGORY_ICONS, CATEGORY_COLORS } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Avatar, AVATAR_ICONS, encodeIconAvatar, parseAvatarValue } from '@/components/ui/Avatar';
 import { SlideToConfirm } from '@/components/SlideToConfirm';
+import * as ImagePicker from 'expo-image-picker';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { AnalysisScreen } from '@/screens/AnalysisScreen';
@@ -48,7 +50,8 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   // Customization & editing states
   const [editingProfileCard, setEditingProfileCard] = useState(false);
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
-  const [avatarColor, setAvatarColor] = useState(profile?.photo_url ?? AVATAR_COLORS[0]);
+  const [avatarColor, setAvatarColor] = useState(parseAvatarValue(profile?.photo_url, AVATAR_COLORS[0]).bgColor);
+  const [avatarDraft, setAvatarDraft] = useState<string>(profile?.photo_url ?? AVATAR_COLORS[0]);
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Financial model editing states
@@ -147,13 +150,40 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
     return () => sub.remove();
   }, [handleProfileBack]);
 
+  async function handlePickPhoto() {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.35,
+        base64: true,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        if (asset.base64) {
+          const mime = asset.mimeType || 'image/jpeg';
+          setAvatarDraft(`data:${mime};base64,${asset.base64}`);
+        } else if (asset.uri) {
+          setAvatarDraft(asset.uri);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to pick profile image:', err);
+    }
+  }
+
   async function handleSaveProfile() {
     if (!displayName.trim()) return;
     setSavingProfile(true);
     try {
       await updateProfile({
         display_name: displayName.trim(),
-        photo_url: avatarColor,
+        photo_url: avatarDraft || avatarColor,
       });
       setEditingProfileCard(false);
     } catch (err) {
@@ -390,8 +420,13 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         {/* User Info Card (Interactive to customize display name & avatar) */}
         <Card padding="lg" onPress={() => setEditingProfileCard(true)}>
           <View style={styles.profileHeaderRow}>
-            <View style={[styles.avatarCircle, { backgroundColor: currentAvatarBg }]}>
-              <Text style={styles.avatarText}>{getInitials(profile.display_name)}</Text>
+            <View style={{ position: 'relative' }}>
+              <Avatar
+                photoUrl={profile.photo_url}
+                name={profile.display_name}
+                size={64}
+                fallbackColor={currentAvatarBg}
+              />
               <View style={styles.cameraIconBadge}>
                 <Camera size={12} color="#FFFFFF" />
               </View>
@@ -399,7 +434,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
             <View style={styles.userInfoCol}>
               <View style={styles.userNameRow}>
                 <Text style={styles.userName}>{profile.display_name}</Text>
-                <Edit3 size={15} color="#007AFF" style={{ marginLeft: 6 }} />
+                <Edit3 size={15} color="#007AFF" style={{ marginLeft: 8 }} />
               </View>
               <Text style={styles.userEmail} numberOfLines={1}>{profile.email}</Text>
               <Text style={styles.editHint}>Tap to customize profile</Text>
@@ -662,22 +697,94 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
           </Modal>
         ) : null}
 
-        {/* Modal 1: Customize Profile (Name & Picture Color) */}
+        {/* Modal 1: Customize Profile (Name, Photo Upload, Gaming Icons & Color) */}
         {editingProfileCard ? (
           <Modal open onClose={() => setEditingProfileCard(false)} title="Customize Profile">
             <View style={styles.modalForm}>
               <View style={styles.avatarPreviewCenter}>
-                <View style={[styles.avatarPreviewCircle, { backgroundColor: avatarColor }]}>
-                  <Text style={styles.avatarPreviewText}>{getInitials(displayName || profile.display_name)}</Text>
+                <Avatar
+                  photoUrl={avatarDraft}
+                  name={displayName || profile.display_name}
+                  size={80}
+                  fallbackColor={avatarColor}
+                />
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                  <Pressable
+                    onPress={handlePickPhoto}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingHorizontal: 16,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: '#007AFF',
+                    }}
+                  >
+                    <Camera size={14} color="#FFFFFF" />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
+                      Upload Photo
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setAvatarDraft(avatarColor)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: '#F2F2F7',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: '#1C1C1E' }}>
+                      Use Initials
+                    </Text>
+                  </Pressable>
                 </View>
-                <Text style={styles.avatarPreviewHint}>Choose Profile Color</Text>
               </View>
 
+              <Text style={styles.avatarPreviewHint}>Gaming & Character Icons</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                {AVATAR_ICONS.map(({ key, label, Icon }) => {
+                  const parsed = parseAvatarValue(avatarDraft, avatarColor);
+                  const selected = parsed.kind === 'icon' && parsed.iconKey === key;
+                  return (
+                    <Pressable
+                      key={key}
+                      onPress={() => setAvatarDraft(encodeIconAvatar(key, avatarColor))}
+                      style={{
+                        width: 56,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: selected ? '#EAF3FF' : '#F2F2F7',
+                        borderWidth: 1.5,
+                        borderColor: selected ? '#007AFF' : 'transparent',
+                      }}
+                    >
+                      <Icon size={20} color={selected ? '#007AFF' : '#1C1C1E'} strokeWidth={2} />
+                      <Text style={{ fontSize: 12, fontWeight: selected ? '700' : '500', color: selected ? '#007AFF' : '#6E6E73' }} numberOfLines={1}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.avatarPreviewHint}>Accent Color</Text>
               <View style={styles.colorsRow}>
                 {AVATAR_COLORS.map((c) => (
                   <Pressable
                     key={c}
-                    onPress={() => setAvatarColor(c)}
+                    onPress={() => {
+                      setAvatarColor(c);
+                      const parsed = parseAvatarValue(avatarDraft, c);
+                      if (parsed.kind === 'icon' && parsed.iconKey) {
+                        setAvatarDraft(encodeIconAvatar(parsed.iconKey, c));
+                      } else if (parsed.kind === 'initials') {
+                        setAvatarDraft(c);
+                      }
+                    }}
                     style={[styles.colorChip, { backgroundColor: c }, avatarColor === c && styles.colorChipSelected]}
                   >
                     {avatarColor === c ? <Check size={16} color="#FFFFFF" strokeWidth={3} /> : null}
@@ -734,7 +841,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                     }}
                     style={{
                       paddingHorizontal: 12,
-                      paddingVertical: 6,
+                      paddingVertical: 8,
                       borderRadius: 999,
                       backgroundColor: '#EAF3FF',
                     }}
@@ -751,7 +858,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                   }
                   style={{
                     paddingHorizontal: 12,
-                    paddingVertical: 6,
+                    paddingVertical: 8,
                     borderRadius: 999,
                     backgroundColor: '#007AFF',
                   }}
@@ -789,8 +896,8 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                     <Pressable
                       onPress={cycleCurrency}
                       style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 8,
                         borderRadius: 10,
                         backgroundColor: w.currency !== profile.currency ? '#FFF3E0' : '#F2F2F7',
                         borderWidth: 1,
@@ -1467,7 +1574,7 @@ const legalStyles = StyleSheet.create({
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
     minWidth: 60,
   },
   backText: {
@@ -1504,7 +1611,7 @@ const legalStyles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   body: {
     fontSize: 15,
@@ -1560,13 +1667,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 14,
+    gap: 16,
   },
   topHeaderBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    paddingVertical: 8,
     marginBottom: 4,
   },
   backButton: {
@@ -1578,7 +1685,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#007AFF',
     fontWeight: '500',
-    marginLeft: 2,
+    marginLeft: 4,
   },
   headerTitle: {
     fontSize: 20,
@@ -1641,7 +1748,7 @@ const styles = StyleSheet.create({
   userEmail: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   editHint: {
     fontSize: 12,
@@ -1697,7 +1804,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   modalForm: {
-    gap: 14,
+    gap: 16,
   },
   subHeading: {
     fontSize: 15,
@@ -1734,10 +1841,10 @@ const styles = StyleSheet.create({
   catBudget: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   fieldGroup: {
-    gap: 6,
+    gap: 8,
   },
   fieldLabel: {
     fontSize: 12,
@@ -1798,7 +1905,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
     marginVertical: 4,
   },
   colorChip: {
@@ -1832,7 +1939,7 @@ const styles = StyleSheet.create({
   toggleSub: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   faqHeading: {
     fontSize: 15,
@@ -1844,7 +1951,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F2F2F7',
     borderRadius: 12,
     padding: 12,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   faqRow: {
     flexDirection: 'row',
@@ -1907,11 +2014,11 @@ const styles = StyleSheet.create({
   calSheetNavRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   calTodayBtn: {
     backgroundColor: '#EAF3FF',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
     marginRight: 4,
@@ -1922,7 +2029,7 @@ const styles = StyleSheet.create({
     color: '#007AFF',
   },
   calNavBtn: {
-    padding: 6,
+    padding: 8,
     borderRadius: 8,
     backgroundColor: '#F2F2F7',
   },
@@ -1974,8 +2081,8 @@ const styles = StyleSheet.create({
   },
   dotContainer: {
     flexDirection: 'row',
-    gap: 2,
-    marginTop: 2,
+    gap: 4,
+    marginTop: 4,
   },
   paymentDot: {
     width: 4,
@@ -1995,7 +2102,7 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   emptyDayBox: {
     backgroundColor: '#F2F2F7',
@@ -2014,7 +2121,7 @@ const styles = StyleSheet.create({
   paymentCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
+    padding: 8,
     backgroundColor: '#F2F2F7',
     borderRadius: 12,
     gap: 12,
@@ -2037,7 +2144,7 @@ const styles = StyleSheet.create({
   calPaymentMeta: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 1,
+    marginTop: 0,
   },
   calPaymentAmount: {
     fontSize: 15,
@@ -2056,15 +2163,15 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   monthSummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
+    padding: 8,
     backgroundColor: '#F2F2F7',
     borderRadius: 12,
-    gap: 10,
+    gap: 8,
   },
   dateBadge: {
     backgroundColor: '#007AFF1A',
@@ -2087,12 +2194,12 @@ const styles = StyleSheet.create({
   },
   filterPillRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
     marginBottom: 12,
   },
   filterPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 14,
     backgroundColor: '#F2F2F7',
     borderWidth: 1,
@@ -2152,14 +2259,14 @@ const styles = StyleSheet.create({
   rolloverDesc: {
     fontSize: 12,
     color: '#6E6E73',
-    marginTop: 2,
+    marginTop: 4,
     lineHeight: 16,
   },
   dangerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
     gap: 12,
   },
   dangerRowLabel: {
@@ -2170,7 +2277,7 @@ const styles = StyleSheet.create({
   dangerRowSub: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 1,
+    marginTop: 0,
   },
   deleteWarningBox: {
     backgroundColor: '#FFF0EF',
@@ -2207,7 +2314,7 @@ const styles = StyleSheet.create({
     marginTop: -4,
   },
   quickFillBtn: {
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: 12,
     backgroundColor: '#F2F2F7',
     borderRadius: 8,
@@ -2225,8 +2332,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: '#E7F9ED',
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
     borderRadius: 8,
     alignSelf: 'flex-start',
     marginTop: -6,
@@ -2243,7 +2350,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: '#FFE082',
-    gap: 6,
+    gap: 8,
     marginVertical: 4,
   },
   reauthLabel: {
@@ -2258,7 +2365,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#007AFF30',
-    gap: 6,
+    gap: 8,
   },
   rolloverSeedTitle: {
     fontSize: 15,
@@ -2271,10 +2378,10 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   rolloverStatusRow: {
-    marginTop: 10,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   rolloverStatusText: {
     fontSize: 12,

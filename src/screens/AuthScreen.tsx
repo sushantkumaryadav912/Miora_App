@@ -743,7 +743,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
   },
   googleBtnText: {
     fontSize: 15,
@@ -753,8 +753,8 @@ const styles = StyleSheet.create({
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 6,
-    gap: 10,
+    marginVertical: 8,
+    gap: 8,
   },
   dividerLine: {
     flex: 1,
@@ -770,7 +770,7 @@ const styles = StyleSheet.create({
   termsRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 8,
     paddingVertical: 4,
   },
   termsText: {
@@ -789,10 +789,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFECEB',
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderWidth: 1,
     borderColor: '#FFC0BD',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   errorText: {
     fontSize: 12,
@@ -802,8 +802,8 @@ const styles = StyleSheet.create({
   },
   switchBtn: {
     alignItems: 'center',
-    paddingVertical: 10,
-    marginTop: 2,
+    paddingVertical: 8,
+    marginTop: 4,
   },
   switchText: {
     fontSize: 12,
@@ -823,7 +823,7 @@ const legalStyles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 10,
+    paddingBottom: 8,
     backgroundColor: '#F2F2F7',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E5EA',
@@ -831,7 +831,7 @@ const legalStyles = StyleSheet.create({
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
     minWidth: 60,
   },
   backText: {
@@ -868,7 +868,7 @@ const legalStyles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   body: {
     fontSize: 15,

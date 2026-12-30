@@ -16,7 +16,7 @@ export function BudgetSkeleton() {
         <Card padding="md">
           <View style={styles.statRow}>
             <View>
-              <Skeleton width={90} height={13} style={{ marginBottom: 6 }} />
+              <Skeleton width={90} height={13} style={{ marginBottom: 8 }} />
               <Skeleton width={140} height={28} borderRadius={6} />
             </View>
             <Skeleton width={44} height={44} borderRadius={12} />
@@ -34,7 +34,7 @@ export function BudgetSkeleton() {
               <View key={key} style={[styles.row, i > 0 && styles.border]}>
                 <Skeleton width={36} height={36} borderRadius={10} />
                 <View style={styles.details}>
-                  <Skeleton width={120} height={15} style={{ marginBottom: 6 }} />
+                  <Skeleton width={120} height={15} style={{ marginBottom: 8 }} />
                   <Skeleton width={80} height={12} />
                 </View>
                 <Skeleton width={60} height={16} />
@@ -52,13 +52,13 @@ export function BudgetSkeleton() {
           {[1, 2, 3].map((key) => (
             <Card key={key} padding="md">
               <View style={styles.catHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Skeleton width={32} height={32} borderRadius={8} />
                   <Skeleton width={100} height={16} />
                 </View>
                 <Skeleton width={80} height={16} />
               </View>
-              <Skeleton width="100%" height={6} borderRadius={3} style={{ marginVertical: 10 }} />
+              <Skeleton width="100%" height={6} borderRadius={3} style={{ marginVertical: 8 }} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Skeleton width={70} height={12} />
                 <Skeleton width={70} height={12} />
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 14,
+    gap: 16,
   },
   statRow: {
     flexDirection: 'row',
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   section: {
-    gap: 10,
+    gap: 8,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 12,
     gap: 12,
   },
   border: {

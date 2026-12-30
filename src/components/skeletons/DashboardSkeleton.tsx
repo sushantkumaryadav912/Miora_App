@@ -13,7 +13,7 @@ export function DashboardSkeleton() {
         {/* Header Skeleton */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Skeleton width={90} height={14} style={{ marginBottom: 6 }} />
+            <Skeleton width={90} height={14} style={{ marginBottom: 8 }} />
             <Skeleton width={150} height={26} borderRadius={6} />
           </View>
           <Skeleton width={44} height={44} borderRadius={22} />
@@ -92,7 +92,7 @@ export function DashboardSkeleton() {
               <View key={key} style={[styles.txnRow, i > 0 && styles.txnBorder]}>
                 <Skeleton width={36} height={36} borderRadius={10} />
                 <View style={styles.txnDetails}>
-                  <Skeleton width={120} height={15} style={{ marginBottom: 6 }} />
+                  <Skeleton width={120} height={15} style={{ marginBottom: 8 }} />
                   <Skeleton width={80} height={12} />
                 </View>
                 <Skeleton width={60} height={16} />
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 14,
+    gap: 16,
   },
   header: {
     flexDirection: 'row',
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   gridItem: {
     flex: 1,
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   section: {
-    gap: 10,
+    gap: 8,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   categoryCard: {
-    marginBottom: 2,
+    marginBottom: 4,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 12,
     gap: 12,
   },
   txnBorder: {

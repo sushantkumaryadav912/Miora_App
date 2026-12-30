@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#F2F2F7',
   },
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   closeButton: {
-    padding: 6,
+    padding: 8,
     borderRadius: 16,
     backgroundColor: '#F2F2F7',
   },
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderTopWidth: 1,
     borderTopColor: '#F2F2F7',
     backgroundColor: '#FFFFFF',

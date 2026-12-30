@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, StatusBar, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Defs, RadialGradient, Stop, Rect, Path, Circle, G, Text as SvgText } from 'react-native-svg';
 import { Home, Receipt, Wallet, Target, Plus } from 'lucide-react-native';
 import { QuickSpend } from '@/components/QuickSpend';
 
@@ -25,14 +26,73 @@ export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" />
-      {/* App-wide subtle ambient lighting backdrop (web-only blur avoids hard circles on native) */}
-      {Platform.OS === 'web' ? (
-        <View pointerEvents="none" style={styles.ambientLayer}>
-          <View style={styles.ambientOrbBlue} />
-          <View style={styles.ambientOrbMint} />
-          <View style={styles.ambientOrbIndigo} />
-        </View>
-      ) : null}
+      {/* App-wide subtle ambient lighting + light glass-emerald watermark (never obstructs content) */}
+      <View pointerEvents="none" style={styles.ambientLayer}>
+        {Platform.OS === 'web' ? (
+          <>
+            <View style={styles.ambientOrbBlue} />
+            <View style={styles.ambientOrbMint} />
+            <View style={styles.ambientOrbIndigo} />
+          </>
+        ) : null}
+        <Svg width="100%" height="100%" viewBox="0 0 400 840" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
+          <Defs>
+            <RadialGradient id="glowBlue" cx="85%" cy="8%" r="55%" fx="85%" fy="8%">
+              <Stop offset="0%" stopColor="#007AFF" stopOpacity="0.10" />
+              <Stop offset="100%" stopColor="#EDF3F1" stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="glowEmerald" cx="20%" cy="46%" r="60%" fx="20%" fy="46%">
+              <Stop offset="0%" stopColor="#6EE7B7" stopOpacity="0.16" />
+              <Stop offset="100%" stopColor="#EDF3F1" stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="glowGlassGreen" cx="78%" cy="82%" r="55%" fx="78%" fy="82%">
+              <Stop offset="0%" stopColor="#A7F3D0" stopOpacity="0.18" />
+              <Stop offset="100%" stopColor="#EDF3F1" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+
+          {/* Soft ambient color washes */}
+          <Rect x="0" y="0" width="400" height="840" fill="url(#glowBlue)" />
+          <Rect x="0" y="0" width="400" height="840" fill="url(#glowEmerald)" />
+          <Rect x="0" y="0" width="400" height="840" fill="url(#glowGlassGreen)" />
+
+          {/* Delicate light-emerald glass watermark pattern */}
+          <G opacity={0.11}>
+            <Circle cx="200" cy="410" r="145" stroke="#10B981" strokeWidth="1.5" fill="rgba(167, 243, 208, 0.16)" />
+            <Circle cx="200" cy="410" r="115" stroke="#34D399" strokeWidth="1" fill="none" />
+            <Path
+              d="M200 295 L270 410 L200 525 L130 410 Z"
+              stroke="#10B981"
+              strokeWidth="1.4"
+              fill="rgba(110, 231, 183, 0.14)"
+            />
+            <Path
+              d="M-30 140 Q180 60 430 220"
+              stroke="#34D399"
+              strokeWidth="1.2"
+              fill="none"
+            />
+            <Path
+              d="M-30 680 Q210 590 430 760"
+              stroke="#34D399"
+              strokeWidth="1.2"
+              fill="none"
+            />
+            <SvgText
+              x="200"
+              y="420"
+              textAnchor="middle"
+              fontSize="42"
+              fontWeight="800"
+              letterSpacing="12"
+              fill="#059669"
+              opacity={0.45}
+            >
+              MIORA
+            </SvgText>
+          </G>
+        </Svg>
+      </View>
       <View style={styles.mainContent}>
         {children}
       </View>
@@ -91,7 +151,7 @@ function NavButton({ tab, active, onClick }: { tab: { key: Tab; label: string; i
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#EDF1F8',
+    backgroundColor: '#EDF4F1',
     overflow: 'hidden',
   },
   ambientLayer: {
@@ -173,7 +233,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   navButtonPressed: {
     opacity: 0.8,
@@ -182,8 +242,8 @@ const styles = StyleSheet.create({
   itemContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     borderRadius: 22,
     width: '100%',
   },
@@ -194,7 +254,7 @@ const styles = StyleSheet.create({
   },
   navText: {
     fontSize: 12,
-    marginTop: 2,
+    marginTop: 4,
     letterSpacing: -0.35,
     textAlign: 'center',
   },

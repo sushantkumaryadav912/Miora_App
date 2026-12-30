@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 14,
+    gap: 16,
   },
   header: {
     flexDirection: 'row',
@@ -850,7 +850,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: '#E5E5EA',
     borderRadius: 12,
-    padding: 3,
+    padding: 4,
     marginBottom: 4,
   },
   segmentBtn: {
@@ -860,7 +860,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 8,
     borderRadius: 9,
-    gap: 6,
+    gap: 8,
   },
   segmentBtnActive: {
     backgroundColor: '#FFFFFF',
@@ -908,7 +908,7 @@ const styles = StyleSheet.create({
   calBannerSub: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 1,
+    marginTop: 0,
   },
   emptyContainer: {
     paddingVertical: 48,
@@ -958,13 +958,13 @@ const styles = StyleSheet.create({
   goalDate: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   deleteBtn: {
-    padding: 6,
+    padding: 8,
   },
   progressSection: {
-    gap: 6,
+    gap: 8,
     marginBottom: 12,
   },
   amountsRow: {
@@ -1005,7 +1005,7 @@ const styles = StyleSheet.create({
   monthlyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginBottom: 12,
   },
   monthlyText: {
@@ -1027,11 +1027,11 @@ const styles = StyleSheet.create({
   calSheetNavRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   calTodayBtn: {
     backgroundColor: '#EAF3FF',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
     marginRight: 4,
@@ -1042,7 +1042,7 @@ const styles = StyleSheet.create({
     color: '#007AFF',
   },
   calNavBtn: {
-    padding: 6,
+    padding: 8,
     borderRadius: 8,
     backgroundColor: '#F2F2F7',
   },
@@ -1055,8 +1055,8 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   filterPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 14,
     backgroundColor: '#F2F2F7',
     borderWidth: 1,
@@ -1123,8 +1123,8 @@ const styles = StyleSheet.create({
   },
   dotContainer: {
     flexDirection: 'row',
-    gap: 2,
-    marginTop: 2,
+    gap: 4,
+    marginTop: 4,
   },
   paymentDot: {
     width: 4,
@@ -1143,7 +1143,7 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   emptyDayBox: {
     backgroundColor: '#F2F2F7',
@@ -1162,7 +1162,7 @@ const styles = StyleSheet.create({
   paymentCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
+    padding: 8,
     backgroundColor: '#F2F2F7',
     borderRadius: 12,
     gap: 12,
@@ -1185,7 +1185,7 @@ const styles = StyleSheet.create({
   calPaymentMeta: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 1,
+    marginTop: 0,
   },
   calPaymentAmount: {
     fontSize: 15,
@@ -1225,15 +1225,15 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   monthSummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
+    padding: 8,
     backgroundColor: '#F2F2F7',
     borderRadius: 12,
-    gap: 10,
+    gap: 8,
   },
   dateBadge: {
     backgroundColor: '#007AFF1A',
@@ -1258,7 +1258,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   fieldGroup: {
-    gap: 6,
+    gap: 8,
   },
   fieldLabel: {
     fontSize: 12,
@@ -1267,7 +1267,7 @@ const styles = StyleSheet.create({
   },
   colorsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   colorCircle: {
     width: 32,

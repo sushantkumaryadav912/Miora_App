@@ -64,13 +64,13 @@ Input.displayName = 'Input';
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   label: {
     fontSize: 12,
     fontWeight: '600',
     color: '#3C3C43',
-    marginBottom: 6,
+    marginBottom: 8,
     letterSpacing: -0.1,
   },
   inputWrapper: {
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 15,
     color: '#1C1C1E',

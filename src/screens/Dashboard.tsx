@@ -1,6 +1,8 @@
 import { useMemo, useState, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, Platform, StyleSheet, type ViewStyle } from 'react-native';
-import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users, Flame, AlertTriangle, FileText, Banknote, Landmark, CreditCard, Wallet } from 'lucide-react-native';
+import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users, Flame, AlertTriangle, FileText, Banknote, Landmark, CreditCard, Wallet, Wifi } from 'lucide-react-native';
+import Svg, { Circle, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
+import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { calculateBudgetSummary, calculateCategorySpending, calculateDailyHistory } from '@/lib/budget';
@@ -118,22 +120,44 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             onPress={() => onNavigate('profile')}
             style={({ pressed }) => [
               styles.profileAvatar,
-              { backgroundColor: avatarBg, shadowColor: avatarBg },
               pressed && styles.profileAvatarPressed,
             ]}
           >
-            <Text style={styles.avatarText}>{initials}</Text>
+            <Avatar photoUrl={profile.photo_url} name={profile.display_name} size={40} fallbackColor={avatarBg} />
           </Pressable>
         </View>
 
-        {/* Primary Hero Card: Today's Number First */}
+        {/* Primary Hero Card: Debit / Credit Card Design */}
         <View style={[styles.heroCard, summary.isOverspentToday && styles.heroCardOver]}>
-          <View style={styles.heroTopRow}>
-            <Text style={styles.heroLabel}>
-              {summary.isOverspentToday
-                ? 'Over today’s budget'
-                : 'Left to spend today'}
-            </Text>
+          {/* Subtle metallic diagonal card sheen & arcs */}
+          <View pointerEvents="none" style={styles.heroCardBackdrop}>
+            <Svg width="100%" height="100%" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
+              <Defs>
+                <LinearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <Stop offset="0%" stopColor={summary.isOverspentToday ? '#DC2626' : '#0A66D8'} stopOpacity="1" />
+                  <Stop offset="55%" stopColor={summary.isOverspentToday ? '#B91C1C' : '#084DA8'} stopOpacity="1" />
+                  <Stop offset="100%" stopColor={summary.isOverspentToday ? '#7F1D1D' : '#1E3A8A'} stopOpacity="1" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="360" height="220" fill="url(#cardGrad)" />
+              <Circle cx="330" cy="20" r="110" fill="rgba(255, 255, 255, 0.08)" />
+              <Circle cx="360" cy="195" r="95" fill="rgba(110, 231, 183, 0.10)" />
+              <Circle cx="40" cy="210" r="70" fill="rgba(255, 255, 255, 0.05)" />
+            </Svg>
+          </View>
+
+          {/* Card Top Row: EMV Chip + Contactless + Status Badge */}
+          <View style={styles.cardTopRow}>
+            <View style={styles.cardChipGroup}>
+              <View style={styles.emvChip}>
+                <View style={styles.emvChipLineH} />
+                <View style={styles.emvChipLineV} />
+              </View>
+              <View style={styles.nfcIconWrap}>
+                <Wifi size={18} color="rgba(255, 255, 255, 0.78)" strokeWidth={2.2} />
+              </View>
+              <Text style={styles.cardBrandText}>MIORA</Text>
+            </View>
             <View style={[styles.heroBadge, !summary.isSalaryCredited && styles.heroBadgePending]}>
               <Text style={styles.heroBadgeText}>
                 {summary.isSalaryCredited
@@ -142,6 +166,12 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </Text>
             </View>
           </View>
+
+          <Text style={styles.heroLabel}>
+            {summary.isOverspentToday
+              ? 'OVER TODAY’S BUDGET'
+              : 'LEFT TO SPEND TODAY'}
+          </Text>
 
           <Text style={styles.heroAmount}>
             {summary.isOverspentToday
@@ -546,7 +576,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 <Users size={18} color="#5856D6" />
               </View>
               <View style={styles.duesInfoCol}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={styles.duesTitle}>Peer Debts & Dues</Text>
                   <View style={styles.duesBadge}>
                     <Text style={styles.duesBadgeText}>{activeDebts.length} active</Text>
@@ -595,7 +625,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                       <Icon size={18} color={iconColor} />
                     </View>
                     <View style={styles.txnDetails}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Text style={styles.txnTitle} numberOfLines={1}>
                           {txn.merchant || txn.description || (isIncome ? 'Income' : 'Expense')}
                         </Text>
@@ -717,29 +747,78 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroCard: {
-    backgroundColor: Platform.OS === 'web' ? 'rgba(0, 122, 255, 0.88)' : '#007AFF',
+    backgroundColor: '#0A5CC7',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.35)' : '#007AFF',
+    borderColor: 'rgba(255, 255, 255, 0.25)',
     paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 16,
-    ...(Platform.OS === 'web'
-      ? ({
-          backdropFilter: 'blur(24px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-        } as ViewStyle)
-      : {}),
-    shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.24,
+    paddingTop: 20,
+    paddingBottom: 20,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#0A4DA8',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.28,
     shadowRadius: 24,
-    elevation: 6,
+    elevation: 8,
+  },
+  heroCardBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  cardChipGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  emvChip: {
+    width: 34,
+    height: 24,
+    borderRadius: 5,
+    backgroundColor: '#F3D27A',
+    borderWidth: 1,
+    borderColor: 'rgba(180, 130, 30, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  emvChipLineH: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(130, 92, 16, 0.45)',
+  },
+  emvChipLineV: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 1,
+    backgroundColor: 'rgba(130, 92, 16, 0.45)',
+  },
+  nfcIconWrap: {
+    transform: [{ rotate: '90deg' }],
+  },
+  cardBrandText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: 'rgba(255, 255, 255, 0.85)',
+    letterSpacing: 2.2,
+    marginLeft: 4,
   },
   heroCardOver: {
-    backgroundColor: Platform.OS === 'web' ? 'rgba(217, 48, 37, 0.9)' : '#D93025',
-    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.35)' : '#D93025',
-    shadowColor: '#D93025',
+    backgroundColor: '#B91C1C',
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    shadowColor: '#991B1B',
   },
   heroSubLine: {
     fontSize: 12,
@@ -800,11 +879,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 2,
+    marginTop: 4,
   },
   heroBadge: {
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
   },
@@ -865,7 +944,7 @@ const styles = StyleSheet.create({
   heroMetaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   heroMetaText: {
     fontSize: 12,
@@ -969,7 +1048,7 @@ const styles = StyleSheet.create({
   viewAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
   },
   viewAllText: {
     fontSize: 12,
@@ -1064,7 +1143,7 @@ const styles = StyleSheet.create({
   txnMeta: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   txnAmount: {
     fontSize: 15,
@@ -1075,8 +1154,8 @@ const styles = StyleSheet.create({
     color: '#34C759',
   },
   splitBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 0,
     borderRadius: 6,
     backgroundColor: '#F5F5FF',
     borderWidth: 1,
@@ -1116,8 +1195,8 @@ const styles = StyleSheet.create({
   },
   duesBadge: {
     backgroundColor: '#EAF3FF',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 0,
     borderRadius: 6,
   },
   duesBadgeText: {
@@ -1128,7 +1207,7 @@ const styles = StyleSheet.create({
   duesSub: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
     fontWeight: '500',
   },
   todayCard: {
@@ -1141,7 +1220,7 @@ const styles = StyleSheet.create({
   todaySub: {
     fontSize: 12,
     color: '#6E6E73',
-    marginTop: 2,
+    marginTop: 4,
   },
   todayOverText: {
     color: '#D93025',
@@ -1160,12 +1239,12 @@ const styles = StyleSheet.create({
   recalcBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
+    gap: 8,
+    marginTop: 8,
     backgroundColor: '#FFF4E5',
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   },
   recalcBannerText: {
     flex: 1,
@@ -1207,7 +1286,7 @@ const styles = StyleSheet.create({
   dualStatSub: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   weekBarsRow: {
     flexDirection: 'row',

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform, type ViewStyle } from 'react-native';
 import Svg, { G, Circle } from 'react-native-svg';
 import {
   ChevronLeft,
@@ -822,7 +822,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   filterPill: {
-    paddingHorizontal: 15,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: '#FFFFFF',
@@ -847,13 +847,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroSummaryCard: {
-    backgroundColor: '#007AFF',
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: Platform.OS === 'web' ? 'rgba(0, 122, 255, 0.88)' : '#007AFF',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.35)' : '#007AFF',
+    padding: 24,
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+        } as ViewStyle)
+      : {}),
     shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
     elevation: 6,
   },
   heroTopRow: {
@@ -868,7 +876,7 @@ const styles = StyleSheet.create({
   },
   heroBadge: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
   },
@@ -906,7 +914,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.8)',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   heroStatVal: {
     fontSize: 12,
@@ -921,7 +929,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E0DEFF',
     borderRadius: 12,
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: 12,
   },
   splitNoticeText: {
@@ -946,7 +954,7 @@ const styles = StyleSheet.create({
   cashFlowTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   cashFlowTitle: {
     fontSize: 15,
@@ -955,7 +963,7 @@ const styles = StyleSheet.create({
   },
   cashFlowBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 10,
   },
   cashFlowBadgeText: {
@@ -977,14 +985,14 @@ const styles = StyleSheet.create({
   cashFlowLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    marginBottom: 3,
+    gap: 4,
+    marginBottom: 4,
   },
   cashFlowLabel: {
     fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   cashFlowValue: {
     fontSize: 12,
@@ -996,7 +1004,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5E5EA',
   },
   section: {
-    gap: 10,
+    gap: 8,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -1047,24 +1055,24 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#1C1C1E',
     textAlign: 'center',
-    marginTop: 2,
+    marginTop: 4,
   },
   donutCenterPct: {
     fontSize: 12,
     fontWeight: '700',
-    marginTop: 1,
+    marginTop: 0,
   },
   donutCenterHint: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 1,
+    marginTop: 0,
   },
   categoryBreakdownList: {
     gap: 8,
     marginTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#F2F2F7',
-    paddingTop: 14,
+    paddingTop: 16,
   },
   catRowItem: {
     flexDirection: 'row',
@@ -1072,7 +1080,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 8,
     borderRadius: 10,
-    gap: 10,
+    gap: 8,
   },
   catRowItemSelected: {
     backgroundColor: '#EAF3FF',
@@ -1089,7 +1097,7 @@ const styles = StyleSheet.create({
   },
   catInfoCol: {
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   catNameRow: {
     flexDirection: 'row',
@@ -1134,7 +1142,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     height: '100%',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
   },
   barCol: {
     alignItems: 'center',
@@ -1164,13 +1172,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
-    marginTop: 6,
+    marginTop: 8,
   },
   paymentMethodsList: {
     gap: 12,
   },
   pmRow: {
-    gap: 6,
+    gap: 8,
   },
   pmHeaderRow: {
     flexDirection: 'row',
@@ -1235,13 +1243,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
-    marginTop: 6,
+    marginTop: 8,
   },
   merchantRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 12,
     gap: 12,
   },
   merchantBorder: {
@@ -1272,7 +1280,7 @@ const styles = StyleSheet.create({
   merchantCount: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   merchantAmount: {
     fontSize: 15,

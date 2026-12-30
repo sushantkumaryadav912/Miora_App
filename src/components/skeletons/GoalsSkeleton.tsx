@@ -26,7 +26,7 @@ export function GoalsSkeleton() {
         {[1, 2].map((key) => (
           <Card key={key} padding="md">
             <View style={styles.goalTopRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Skeleton width={38} height={38} borderRadius={10} />
                 <View>
                   <Skeleton width={120} height={16} style={{ marginBottom: 4 }} />
@@ -36,7 +36,7 @@ export function GoalsSkeleton() {
               <Skeleton width={20} height={20} borderRadius={6} />
             </View>
 
-            <View style={{ marginVertical: 14 }}>
+            <View style={{ marginVertical: 16 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
                 <Skeleton width={90} height={20} />
                 <Skeleton width={100} height={14} />
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 14,
+    gap: 16,
   },
   header: {
     flexDirection: 'row',
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#E5E5EA',
     borderRadius: 12,
-    padding: 3,
+    padding: 4,
   },
   goalTopRow: {
     flexDirection: 'row',

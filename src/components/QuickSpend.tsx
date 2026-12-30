@@ -560,7 +560,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
           {/* ── Date & Time Section ── */}
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Calendar size={15} color="#8E8E93" />
                 <Text style={styles.sectionLabel}>Date & Time</Text>
               </View>
@@ -981,22 +981,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#F2F2F7',
     borderRadius: 14,
     padding: 4,
-    gap: 6,
+    gap: 8,
   },
   modeTabRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   modeTab: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     borderRadius: 10,
     minHeight: 42,
-    gap: 6,
+    gap: 8,
   },
   modeTabActiveExpense: {
     backgroundColor: '#FFFFFF',
@@ -1031,7 +1031,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   modeTabText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
   },
@@ -1052,14 +1052,14 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   emptyHint: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8E8E93',
     fontStyle: 'italic',
   },
   successContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 36,
+    paddingVertical: 32,
   },
   successIconCircle: {
     width: 64,
@@ -1071,12 +1071,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   successTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1C1C1E',
   },
   successSubtitle: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#8E8E93',
     marginTop: 4,
     textAlign: 'center',
@@ -1091,13 +1091,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   currencySymbol: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '700',
     color: '#8E8E93',
     marginRight: 4,
   },
   amountInput: {
-    fontSize: 38,
+    fontSize: 40,
     fontWeight: '800',
     color: '#1C1C1E',
     minWidth: 120,
@@ -1106,12 +1106,12 @@ const styles = StyleSheet.create({
   quickAmountsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 10,
+    marginTop: 8,
   },
   quickAmountBtn: {
     backgroundColor: '#F2F2F7',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E5E5EA',
@@ -1132,7 +1132,7 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
   },
   section: {
-    marginTop: 2,
+    marginTop: 4,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#3C3C43',
   },
@@ -1174,11 +1174,11 @@ const styles = StyleSheet.create({
   },
   customDateInputsRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 10,
+    gap: 8,
+    marginTop: 8,
   },
   subFieldLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
     marginBottom: 4,
     fontWeight: '500',
@@ -1190,7 +1190,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    fontSize: 13,
+    fontSize: 12,
     color: '#1C1C1E',
   },
   grid: {
@@ -1206,7 +1206,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E5EA',
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 4,
     gap: 4,
   },
@@ -1222,7 +1222,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gridItemLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     color: '#8E8E93',
     textAlign: 'center',
@@ -1240,14 +1240,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E5EA',
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   pmGridItemSelected: {
     borderColor: '#007AFF',
     backgroundColor: '#EAF3FF',
   },
   pmText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '500',
     color: '#8E8E93',
   },
@@ -1266,7 +1266,7 @@ const styles = StyleSheet.create({
     borderColor: '#E5E5EA',
     borderRadius: 20,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   incomeTagActive: {
     backgroundColor: '#E7F9ED',
@@ -1294,19 +1294,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E5EA',
     borderRadius: 12,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     marginRight: 8,
   },
   splitCurrencySym: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#8E8E93',
     fontWeight: '600',
-    marginRight: 2,
+    marginRight: 4,
   },
   splitAmountInput: {
     flex: 1,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: 15,
     color: '#1C1C1E',
     fontWeight: '600',
   },
@@ -1317,7 +1317,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     paddingVertical: 8,
     borderWidth: 1,
     borderColor: '#5856D6',
@@ -1328,30 +1328,30 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   addFriendText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#5856D6',
     fontWeight: '600',
   },
   splitEquallyBtn: {
     backgroundColor: '#F5F5FF',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#D8D6FF',
   },
   splitEquallyText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#5856D6',
   },
   splitSummaryCard: {
     backgroundColor: '#F9F9FC',
     borderRadius: 14,
-    padding: 14,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#E5E5EA',
-    gap: 6,
+    gap: 8,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -1359,16 +1359,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryLabel: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6E6E73',
   },
   summaryValueBold: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#1C1C1E',
   },
   summaryValueOwed: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#FF9500',
   },
@@ -1378,24 +1378,24 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   summaryLabelFinal: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1C1C1E',
   },
   summaryValueFinal: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#007AFF',
   },
   summaryNote: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 4,
     lineHeight: 15,
   },
   lendSubtypeRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     marginBottom: 4,
   },
   lendSubtypeBtn: {
@@ -1418,7 +1418,7 @@ const styles = StyleSheet.create({
     borderColor: '#FF3B30',
   },
   lendSubtypeTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
   },
@@ -1431,9 +1431,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   lendSubtypeSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   submitBtnIncome: {
     backgroundColor: '#34C759',
@@ -1487,7 +1487,7 @@ const styles = StyleSheet.create({
     borderColor: '#FF9500',
   },
   moodToggleText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '500',
     color: '#6E6E73',
   },

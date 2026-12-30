@@ -632,7 +632,7 @@ function RecurringEditorModal({ recurring, uid, categories, currency, onClose, o
               onChangeText={setLenderName}
               placeholder="e.g. HDFC Bank, Apple Finance"
             />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Input
                   label="Total EMIs"
@@ -789,7 +789,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFE0B2',
     borderWidth: 1,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
   },
   salaryPendingBadgeText: {
@@ -804,7 +804,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
   budgetRowLabel: {
     fontSize: 15,
@@ -813,7 +813,7 @@ const styles = StyleSheet.create({
   budgetRowSubLabel: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 1,
+    marginTop: 0,
   },
   budgetRowValue: {
     fontSize: 15,
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
   },
   duesInfoCol: {
     flex: 1,
-    gap: 2,
+    gap: 4,
   },
   duesTitle: {
     fontSize: 15,
@@ -864,7 +864,7 @@ const styles = StyleSheet.create({
     color: '#6E6E73',
   },
   section: {
-    gap: 10,
+    gap: 8,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -898,7 +898,7 @@ const styles = StyleSheet.create({
   },
   categoryDetails: {
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   categoryHeader: {
     flexDirection: 'row',
@@ -948,7 +948,7 @@ const styles = StyleSheet.create({
   recHeaderLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   recName: {
     fontSize: 15,
@@ -959,8 +959,8 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
   },
   loanBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 6,
     backgroundColor: '#5856D615',
   },
@@ -970,8 +970,8 @@ const styles = StyleSheet.create({
     color: '#5856D6',
   },
   pausedBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 0,
     borderRadius: 4,
     backgroundColor: '#FF950020',
   },
@@ -981,8 +981,8 @@ const styles = StyleSheet.create({
     color: '#FF9500',
   },
   expiredBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 0,
     borderRadius: 4,
     backgroundColor: '#FF3B3020',
   },
@@ -996,8 +996,8 @@ const styles = StyleSheet.create({
     color: '#6E6E73',
   },
   emiProgressBox: {
-    marginTop: 3,
-    gap: 3,
+    marginTop: 4,
+    gap: 4,
   },
   emiProgressTrack: {
     height: 4,
@@ -1019,7 +1019,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 2,
+    marginTop: 4,
   },
   dateRangeText: {
     fontSize: 12,
@@ -1030,10 +1030,10 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
   },
   actionBtn: {
-    padding: 6,
+    padding: 8,
   },
   modalForm: {
-    gap: 14,
+    gap: 16,
   },
   fieldGroup: {
     gap: 8,
@@ -1073,7 +1073,7 @@ const styles = StyleSheet.create({
     color: '#5856D6',
   },
   loanFieldsBox: {
-    gap: 10,
+    gap: 8,
     padding: 12,
     backgroundColor: '#F2F2F7',
     borderRadius: 12,
@@ -1112,14 +1112,14 @@ const styles = StyleSheet.create({
   },
   modalButtonsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     marginTop: 8,
   },
   freqGrid: {
-    gap: 6,
+    gap: 8,
   },
   freqCard: {
-    padding: 10,
+    padding: 8,
     borderRadius: 10,
     backgroundColor: '#F2F2F7',
     borderWidth: 1,
@@ -1146,7 +1146,7 @@ const styles = StyleSheet.create({
   freqCardDesc: {
     fontSize: 12,
     color: '#8E8E93',
-    marginTop: 2,
+    marginTop: 4,
   },
   catPickerScroll: {
     flexDirection: 'row',

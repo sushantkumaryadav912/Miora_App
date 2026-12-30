@@ -28,7 +28,7 @@ const variantStyles: Record<Variant, ViewStyle> = {
 const sizeStyles: Record<Size, ViewStyle> = {
   sm: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   md: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 },
-  lg: { paddingHorizontal: 20, paddingVertical: 14, borderRadius: 14 },
+  lg: { paddingHorizontal: 20, paddingVertical: 16, borderRadius: 14 },
 };
 
 const textVariantStyles: Record<Variant, TextStyle> = {

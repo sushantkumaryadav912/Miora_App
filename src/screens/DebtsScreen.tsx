@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Platform, type ViewStyle } from 'react-native';
 import {
   ChevronLeft,
   Users,
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 110,
-    gap: 14,
+    gap: 16,
   },
   topHeaderBar: {
     flexDirection: 'row',
@@ -484,22 +484,31 @@ const styles = StyleSheet.create({
     color: '#1C1C1E',
   },
   addIconBtn: {
-    padding: 6,
+    padding: 8,
     borderRadius: 16,
     backgroundColor: '#EAF3FF',
   },
   netHeroCard: {
-    backgroundColor: '#007AFF',
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: Platform.OS === 'web' ? 'rgba(0, 122, 255, 0.88)' : '#007AFF',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.35)' : '#007AFF',
+    padding: 24,
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+        } as ViewStyle)
+      : {}),
     shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
     elevation: 6,
   },
   netHeroCardDebt: {
-    backgroundColor: '#343844',
+    backgroundColor: Platform.OS === 'web' ? 'rgba(52, 56, 68, 0.9)' : '#343844',
+    borderColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.25)' : '#343844',
     shadowColor: '#000000',
   },
   netHeroLabel: {
@@ -554,7 +563,7 @@ const styles = StyleSheet.create({
   },
   filterPillRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   filterPill: {
     flex: 1,
@@ -598,10 +607,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   debtsList: {
-    gap: 10,
+    gap: 8,
   },
   debtCard: {
-    gap: 10,
+    gap: 8,
   },
   debtTopRow: {
     flexDirection: 'row',
@@ -611,7 +620,7 @@ const styles = StyleSheet.create({
   personGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     flex: 1,
   },
   typeIconCircle: {
@@ -628,11 +637,11 @@ const styles = StyleSheet.create({
   },
   tagRow: {
     flexDirection: 'row',
-    marginTop: 2,
+    marginTop: 4,
   },
   typeBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 6,
   },
   typeBadgeText: {
@@ -655,8 +664,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderTopWidth: 1,
     borderTopColor: '#F2F2F7',
-    paddingTop: 10,
-    marginTop: 2,
+    paddingTop: 8,
+    marginTop: 4,
   },
   dateMeta: {
     flexDirection: 'row',
@@ -677,8 +686,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
   },
@@ -695,12 +704,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   iconActionBtn: {
-    padding: 6,
+    padding: 8,
     borderRadius: 8,
     backgroundColor: '#F2F2F7',
   },
   modalForm: {
-    gap: 14,
+    gap: 16,
   },
   typeSelectorRow: {
     flexDirection: 'row',
@@ -712,8 +721,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
+    gap: 8,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E5E5EA',

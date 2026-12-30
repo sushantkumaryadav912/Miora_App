@@ -266,8 +266,8 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                     <Pressable
                       onPress={cycleCurrency}
                       style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 8,
                         borderRadius: 10,
                         backgroundColor: w.currency !== currency ? '#FFF3E0' : '#F2F2F7',
                         borderWidth: 1,
@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
   stepSubtitle: {
     fontSize: 12,
     color: '#6E6E73',
-    marginTop: 2,
+    marginTop: 4,
   },
   formGroup: {
     gap: 16,
@@ -570,8 +570,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   salaryDayPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
   currencyCode: {
     fontSize: 12,
     color: '#6E6E73',
-    marginTop: 2,
+    marginTop: 4,
   },
   selectedText: {
     color: '#007AFF',
