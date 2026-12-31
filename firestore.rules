@@ -1,57 +1,32 @@
 rules_version = '2';
 
 /**
- * Miora Firestore Security Rules
+ * Miora Firestore Security Rules (Hardened)
  *
- * Implements server-side authorization:
- * 1. Deny all reads and writes by default.
- * 2. Strict ownership-based access control for `users/{uid}` and all child subcollections:
- *    `categories`, `transactions`, `recurring`, `goals`, `support_tickets`, etc.
- * 3. Forward-compatible workspace authorization logic inspired by:
- *    `supabase/migrations/20260919175959_miora_schema.sql`
- *    allowing transition from single-owner personal models to multi-user shared workspaces.
- * 3. Forward-compatible workspace authorization logic allowing transition from
- *    single-owner personal models to multi-user shared workspaces.
- * Enforces server-side authorization:
- * - Default deny on all unmatched paths.
- * - Explicit ownership validation (`request.auth.uid == uid`) on `users/{uid}` and subcollections.
- * - Field-level type and value constraints (non-negative numbers, enum whitelist matching `src/types/index.ts`).
- * - Immutability of `created_at` and `user_id` enforced via `diff(resource.data).affectedKeys().hasOnly(...)`.
+ * Security controls:
+ * 1. Default deny on all unmatched paths.
+ * 2. Strict ownership (`request.auth.uid == uid`) with NO broad `allow write` overrides
+ *    that would bypass field-level validation.
+ * 3. Field whitelists, non-negative numeric checks, and enum validation aligned
+ *    with `src/types/index.ts`.
+ * 4. Workspace member management restricted strictly to workspace owners
+ *    (fixes self-join privilege escalation).
  */
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // =========================================================================
-    // Authentication & Ownership Helper Functions
-    // Authentication & Ownership Helpers
-    // =========================================================================
-
-    /**
-     * Verifies that the incoming request is authenticated.
-     */
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    /**
-     * Verifies that the authenticated user's UID matches the target uid.
-     * Enforces strict single-owner access for personal user profiles and subcollections.
-     */
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
     }
 
-    // =========================================================================
-    // Workspace Membership Helper Functions (Extensibility Model)
-    // Referenced from: supabase/migrations/20260919175959_miora_schema.sql
-    // =========================================================================
+    function isNonNegativeNumber(val) {
+      return val is number && val >= 0;
+    }
 
-    /**
-     * Checks if the authenticated user is a recognized member of the workspace.
-     * Supports:
-     *  1. Direct personal workspace ownership (workspaceId matches user uid).
-     *  2. Shared workspace membership document lookup in `workspaces/{workspaceId}/members/{uid}`.
-     */
     function isWorkspaceMember(workspaceId) {
       return isAuthenticated() && (
         request.auth.uid == workspaceId ||
@@ -59,42 +34,24 @@ service cloud.firestore {
       );
     }
 
-    function isNonNegativeNumber(val) {
-      return val is number && val >= 0;
-    }
-
-    /**
-     * Checks if the authenticated user is the designated owner of the workspace.
-     * Supports:
-     *  1. Personal workspace where workspaceId matches user uid.
-     *  2. Existing document resource ownerId match.
-     *  3. New document request resource ownerId match.
-     */
     function isWorkspaceOwner(workspaceId) {
       return isAuthenticated() && (
         request.auth.uid == workspaceId ||
-        (resource != null && resource.data.ownerId == request.auth.uid) ||
-        (request.resource != null && request.resource.data.ownerId == request.auth.uid)
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid
       );
     }
 
-    // =========================================================================
-    // Default Rule: Deny all reads and writes
-    // =========================================================================
+    // Default deny
     match /{document=**} {
       allow read, write: if false;
     }
 
     // =========================================================================
-    // User Scope (V1 Personal Workspace & User Resources)
-    // User Profile Scope: users/{uid}
+    // User Scope: users/{uid}
     // =========================================================================
-    // Path: /users/{uid}
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
       allow read, delete: if isOwner(uid);
 
-      // Core user financial subcollections
       allow create: if isOwner(uid)
         && request.resource.data.currency is string
         && isNonNegativeNumber(request.resource.data.monthly_amount)
@@ -109,11 +66,31 @@ service cloud.firestore {
           'email',
           'photo_url',
           'currency',
+          'secondary_currencies',
+          'secondary_accounts',
+          'current_balance',
+          'cash_balance',
+          'bank_upi_balance',
+          'bank_accounts',
+          'wallet_balances',
+          'credit_card_limit',
+          'credit_card_cap_percent',
+          'credit_card_used',
           'monthly_amount',
+          'salary_day',
           'savings_amount',
           'emergency_target',
           'emergency_current',
           'emergency_monthly',
+          'emergency_currencies',
+          'emergency_targets',
+          'rollover_enabled',
+          'initial_rollover_amount',
+          'rollover_seed_set',
+          'nightly_report_enabled',
+          'nightly_report_hour',
+          'streak_count',
+          'last_check_in_date',
           'onboarding_completed',
           'updated_at'
         ])
@@ -122,13 +99,13 @@ service cloud.firestore {
         && (!('savings_amount' in request.resource.data) || isNonNegativeNumber(request.resource.data.savings_amount))
         && (!('emergency_target' in request.resource.data) || isNonNegativeNumber(request.resource.data.emergency_target))
         && (!('emergency_current' in request.resource.data) || isNonNegativeNumber(request.resource.data.emergency_current))
-        && (!('emergency_monthly' in request.resource.data) || isNonNegativeNumber(request.resource.data.emergency_monthly));
+        && (!('emergency_monthly' in request.resource.data) || isNonNegativeNumber(request.resource.data.emergency_monthly))
+        && (!('credit_card_limit' in request.resource.data) || isNonNegativeNumber(request.resource.data.credit_card_limit))
+        && (!('credit_card_used' in request.resource.data) || isNonNegativeNumber(request.resource.data.credit_card_used))
+        && (!('salary_day' in request.resource.data) || (request.resource.data.salary_day is number && request.resource.data.salary_day >= 1 && request.resource.data.salary_day <= 31))
+        && (!('nightly_report_hour' in request.resource.data) || (request.resource.data.nightly_report_hour is number && request.resource.data.nightly_report_hour >= 0 && request.resource.data.nightly_report_hour <= 23));
 
-      // -----------------------------------------------------------------------
-      // Subcollection: categories
-      // -----------------------------------------------------------------------
       match /categories/{categoryId} {
-        allow read, write: if isOwner(uid);
         allow read, delete: if isOwner(uid);
 
         allow create: if isOwner(uid)
@@ -146,11 +123,7 @@ service cloud.firestore {
           && (!('budget_limit' in request.resource.data) || isNonNegativeNumber(request.resource.data.budget_limit));
       }
 
-      // -----------------------------------------------------------------------
-      // Subcollection: transactions
-      // -----------------------------------------------------------------------
       match /transactions/{transactionId} {
-        allow read, write: if isOwner(uid);
         allow read, delete: if isOwner(uid);
 
         allow create: if isOwner(uid)
@@ -159,7 +132,7 @@ service cloud.firestore {
           && isNonNegativeNumber(request.resource.data.amount)
           && request.resource.data.currency is string
           && request.resource.data.type in ['expense', 'income', 'transfer']
-          && (request.resource.data.payment_method == null || request.resource.data.payment_method in ['cash', 'upi', 'card', 'bank', 'other'])
+          && (!('payment_method' in request.resource.data) || request.resource.data.payment_method == null || request.resource.data.payment_method in ['cash', 'upi', 'card', 'bank', 'wallet', 'other'])
           && request.resource.data.source in ['manual', 'voice', 'widget', 'upi_screenshot', 'receipt'];
 
         allow update: if isOwner(uid)
@@ -174,22 +147,24 @@ service cloud.firestore {
             'description',
             'date',
             'payment_method',
+            'wallet_id',
+            'wallet_name',
             'source',
             'notes',
+            'is_split',
+            'split_shares',
+            'user_share',
+            'is_mood_purchase',
             'updated_at'
           ])
           && (!('amount' in request.resource.data) || isNonNegativeNumber(request.resource.data.amount))
           && (!('currency' in request.resource.data) || request.resource.data.currency is string)
           && (!('type' in request.resource.data) || request.resource.data.type in ['expense', 'income', 'transfer'])
-          && (!('payment_method' in request.resource.data) || request.resource.data.payment_method == null || request.resource.data.payment_method in ['cash', 'upi', 'card', 'bank', 'other'])
+          && (!('payment_method' in request.resource.data) || request.resource.data.payment_method == null || request.resource.data.payment_method in ['cash', 'upi', 'card', 'bank', 'wallet', 'other'])
           && (!('source' in request.resource.data) || request.resource.data.source in ['manual', 'voice', 'widget', 'upi_screenshot', 'receipt']);
       }
 
-      // -----------------------------------------------------------------------
-      // Subcollection: recurring
-      // -----------------------------------------------------------------------
       match /recurring/{recurringId} {
-        allow read, write: if isOwner(uid);
         allow read, delete: if isOwner(uid);
 
         allow create: if isOwner(uid)
@@ -208,6 +183,11 @@ service cloud.firestore {
             'end_date',
             'next_due_date',
             'is_paused',
+            'is_loan',
+            'lender_name',
+            'total_principal',
+            'total_installments',
+            'paid_installments',
             'updated_at'
           ])
           && (!('amount' in request.resource.data) || isNonNegativeNumber(request.resource.data.amount))
@@ -215,16 +195,14 @@ service cloud.firestore {
           && (!('frequency' in request.resource.data) || request.resource.data.frequency in ['weekly', '28_days', 'monthly', 'yearly']);
       }
 
-      // -----------------------------------------------------------------------
-      // Subcollection: goals
-      // -----------------------------------------------------------------------
       match /goals/{goalId} {
-        allow read, write: if isOwner(uid);
         allow read, delete: if isOwner(uid);
+
         allow create: if isOwner(uid)
           && isNonNegativeNumber(request.resource.data.target_amount)
           && isNonNegativeNumber(request.resource.data.current_amount)
           && isNonNegativeNumber(request.resource.data.monthly_contribution);
+
         allow update: if isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name',
@@ -240,23 +218,44 @@ service cloud.firestore {
           && (!('monthly_contribution' in request.resource.data) || isNonNegativeNumber(request.resource.data.monthly_contribution));
       }
 
-      // -----------------------------------------------------------------------
-      // Subcollection: debts
-      // -----------------------------------------------------------------------
       match /debts/{debtId} {
-        allow read, write: if isOwner(uid);
         allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && request.resource.data.user_id == uid
+          && request.resource.data.user_id == request.auth.uid
+          && isNonNegativeNumber(request.resource.data.amount)
+          && isNonNegativeNumber(request.resource.data.remaining_amount)
+          && request.resource.data.type in ['lent', 'borrowed']
+          && request.resource.data.status in ['pending', 'settled', 'partial'];
+
+        allow update: if isOwner(uid)
+          && request.resource.data.user_id == uid
+          && request.resource.data.user_id == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'person_name',
+            'amount',
+            'remaining_amount',
+            'type',
+            'status',
+            'due_date',
+            'notes',
+            'transaction_id',
+            'updated_at'
+          ])
+          && (!('amount' in request.resource.data) || isNonNegativeNumber(request.resource.data.amount))
+          && (!('remaining_amount' in request.resource.data) || isNonNegativeNumber(request.resource.data.remaining_amount))
+          && (!('type' in request.resource.data) || request.resource.data.type in ['lent', 'borrowed'])
+          && (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'settled', 'partial']);
       }
 
-      // -----------------------------------------------------------------------
-      // Subcollection: support_tickets
-      // -----------------------------------------------------------------------
       match /support_tickets/{ticketId} {
-        allow read, write: if isOwner(uid);
         allow read, delete: if isOwner(uid);
+
         allow create: if isOwner(uid)
           && request.resource.data.user_id == uid
           && request.resource.data.user_id == request.auth.uid;
+
         allow update: if isOwner(uid)
           && request.resource.data.user_id == uid
           && request.resource.data.user_id == request.auth.uid
@@ -266,36 +265,28 @@ service cloud.firestore {
             'updated_at'
           ]);
       }
-
-      // Catch-all rule for any nested subcollections under users/{uid}
-      match /{subcollection}/{document=**} {
-        allow read, write: if isOwner(uid);
-        allow read, delete: if isOwner(uid);
-      }
     }
 
     // =========================================================================
-    // Workspaces Scope (V2 Multi-User Shared Workspace Extension)
-    // Aligns with the workspace & workspace_members design in the reference schema
+    // Workspaces Scope (V2 Multi-User Shared Workspace Extension — Hardened)
     // =========================================================================
     match /workspaces/{workspaceId} {
       allow create: if isAuthenticated() && (
         request.auth.uid == workspaceId ||
-        (request.resource.data.ownerId == request.auth.uid)
+        request.resource.data.ownerId == request.auth.uid
       );
-      allow read, update, delete: if isWorkspaceOwner(workspaceId) || isWorkspaceMember(workspaceId);
+      allow read: if isWorkspaceOwner(workspaceId) || isWorkspaceMember(workspaceId);
+      allow update, delete: if isWorkspaceOwner(workspaceId);
 
-      // Workspace membership subcollection
+      // Only the workspace owner can add, modify, or remove members (prevents self-join)
       match /members/{memberId} {
-        allow read: if isWorkspaceMember(workspaceId);
-        allow write: if isWorkspaceOwner(workspaceId) || (isAuthenticated() && request.auth.uid == memberId);
+        allow read: if isWorkspaceOwner(workspaceId) || isWorkspaceMember(workspaceId);
+        allow write: if isWorkspaceOwner(workspaceId);
       }
 
-      // Workspace-scoped resources (categories, transactions, budgets, recurring, goals)
       match /{subcollection}/{document=**} {
         allow read, write: if isWorkspaceMember(workspaceId);
       }
     }
   }
 }
-

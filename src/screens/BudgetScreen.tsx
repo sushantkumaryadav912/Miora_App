@@ -10,8 +10,6 @@ import {
   Users,
   Landmark,
   ChevronRight,
-  ArrowUpRight,
-  ArrowDownLeft,
 } from 'lucide-react-native';
 import { updateDoc, deleteDoc, addDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';

@@ -50,6 +50,18 @@ export function Button({
   style,
   textStyle,
 }: ButtonProps) {
+  const isTextOnly =
+    typeof children === 'string' ||
+    typeof children === 'number' ||
+    (Array.isArray(children) &&
+      children.every(
+        (child) =>
+          typeof child === 'string' ||
+          typeof child === 'number' ||
+          child === null ||
+          child === undefined
+      ));
+
   return (
     <Pressable
       onPress={onPress}
@@ -66,7 +78,7 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : '#007AFF'} />
-      ) : typeof children === 'string' || typeof children === 'number' ? (
+      ) : isTextOnly ? (
         <Text style={[styles.text, textVariantStyles[variant], textStyle]}>
           {children}
         </Text>

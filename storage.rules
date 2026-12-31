@@ -1,19 +1,14 @@
 rules_version = '2';
 
 /**
- * Miora Firebase Storage Security Rules
+ * Miora Firebase Storage Security Rules (Hardened)
  *
- * Implements server-side authorization:
  * 1. Deny all access by default.
- * 2. Scoped access to user assets: only `request.auth.uid` matching the path owner segment is allowed.
- * 3. Aligns path scoping with Firestore rules model (`users/{uid}/...` and `workspaces/{workspaceId}/...`).
+ * 2. Scoped user paths: strictly owner-only (`request.auth.uid == uid`).
+ * 3. Removed broken workspace `isOwner(request.auth.uid)` bypass.
  */
 service firebase.storage {
   match /b/{bucket}/o {
-
-    // =========================================================================
-    // Helper Functions
-    // =========================================================================
 
     function isAuthenticated() {
       return request.auth != null;
@@ -23,35 +18,19 @@ service firebase.storage {
       return isAuthenticated() && request.auth.uid == uid;
     }
 
-    // =========================================================================
-    // Default Rule: Deny all reads and writes
-    // =========================================================================
+    // Default deny
     match /{allPaths=**} {
       allow read, write: if false;
     }
 
-    // =========================================================================
-    // User Scope (V1 Personal storage paths)
-    // Aligned with Firestore `users/{uid}`
-    // Examples:
-    //  - users/{uid}/profile/{fileName}
-    //  - users/{uid}/receipts/{fileName}
-    //  - users/{uid}/attachments/{fileName}
-    // =========================================================================
+    // Personal user scope
     match /users/{uid}/{allPaths=**} {
       allow read, write: if isOwner(uid);
     }
 
-    // =========================================================================
-    // Workspaces Scope (V2 Multi-User Shared Workspace Extension)
-    // Aligned with Firestore `workspaces/{workspaceId}`
-    // =========================================================================
+    // Workspaces scope (owner-only until server-side membership claims are added)
     match /workspaces/{workspaceId}/{allPaths=**} {
-      allow read, write: if isAuthenticated() && (
-        request.auth.uid == workspaceId ||
-        isOwner(request.auth.uid)
-      );
+      allow read, write: if isOwner(workspaceId);
     }
   }
 }
-

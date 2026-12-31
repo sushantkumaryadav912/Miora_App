@@ -1,17 +1,17 @@
 import { useMemo, useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, Platform, StyleSheet, type ViewStyle } from 'react-native';
-import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, User as UserIcon, ArrowDownLeft, Users, Flame, AlertTriangle, FileText, Banknote, Landmark, CreditCard, Wallet, Wifi } from 'lucide-react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { TrendingDown, TrendingUp, PiggyBank, Calendar, ChevronRight, Receipt, ArrowDownLeft, Users, Flame, AlertTriangle, FileText, Banknote, Landmark, CreditCard, Wallet, Wifi } from 'lucide-react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { calculateBudgetSummary, calculateCategorySpending, calculateDailyHistory } from '@/lib/budget';
-import { calculateAccountBalances } from '@/lib/accounts';
+import { calculateAccountBalances, calculateSecondaryCurrencyBalances } from '@/lib/accounts';
 import { buildDailyReport, buildNightlyNotificationContent } from '@/lib/report';
 import { generateSmartNudges } from '@/lib/nudges';
 import { scheduleNightlyBehaviorReport } from '@/lib/notifications';
 import { formatMoney, formatMoneyShort } from '@/lib/currencies';
-import { getGreeting, getCurrentMonthName, formatTime } from '@/lib/format';
+import { getGreeting, formatTime } from '@/lib/format';
 import { getCategoryIcon } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
 import { NightlyReportModal } from '@/components/NightlyReportModal';
@@ -26,6 +26,17 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const { transactions, recurring, categories, debts, loading } = useWorkspaceData();
   const [reportOpen, setReportOpen] = useState(false);
   const [showCardDetails, setShowCardDetails] = useState(false);
+  const [showSecondary, setShowSecondary] = useState(false);
+
+  const secondarySummaries = useMemo(
+    () =>
+      profile && (profile.secondary_currencies?.length ?? 0) > 0
+        ? (profile.secondary_currencies ?? []).map((code) =>
+            calculateSecondaryCurrencyBalances(profile, code, transactions)
+          )
+        : [],
+    [profile, transactions]
+  );
 
   const summary = useMemo(
     () => (profile ? calculateBudgetSummary(profile, recurring, transactions, debts) : null),
@@ -88,15 +99,14 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     return <DashboardSkeleton />;
   }
 
-  const spentPercentage = summary.monthlyTotal > 0
-    ? Math.min(100, (summary.spent / (summary.monthlyTotal - summary.protectedMoney - summary.committedMoney)) * 100)
+  const isBalanceBasedMode = summary.salaryAmount <= 0;
+  const effectiveMonthlyCap = isBalanceBasedMode
+    ? summary.safeToSpend + summary.spent
+    : summary.monthlyTotal - summary.protectedMoney - summary.committedMoney;
+  const spentPercentage = effectiveMonthlyCap > 0
+    ? Math.min(100, (summary.spent / effectiveMonthlyCap) * 100)
     : 0;
-  const overBudget = summary.spent > (summary.monthlyTotal - summary.protectedMoney - summary.committedMoney);
-
-  // Extract initials for iOS style profile avatar
-  const initials = profile.display_name
-    ? profile.display_name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
-    : 'U';
+  const overBudget = effectiveMonthlyCap > 0 && summary.spent > effectiveMonthlyCap;
 
   const avatarBg = (profile.photo_url && profile.photo_url.startsWith('#'))
     ? profile.photo_url
@@ -158,9 +168,9 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </View>
               <Text style={styles.cardBrandText}>MIORA</Text>
             </View>
-            <View style={[styles.heroBadge, !summary.isSalaryCredited && styles.heroBadgePending]}>
+            <View style={[styles.heroBadge, !isBalanceBasedMode && !summary.isSalaryCredited && styles.heroBadgePending]}>
               <Text style={styles.heroBadgeText}>
-                {summary.isSalaryCredited
+                {isBalanceBasedMode || summary.isSalaryCredited
                   ? `${Math.round(summary.todayPercentUsed)}% used`
                   : `Salary in ${summary.daysUntilSalary}d`}
               </Text>
@@ -198,6 +208,13 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               <AlertTriangle size={13} color="#FFFFFF" />
               <Text style={styles.heroSalaryNoticeText}>
                 New daily cap from tomorrow: {formatMoney(summary.tomorrowDailyBudget, profile.currency)}/day
+              </Text>
+            </View>
+          ) : isBalanceBasedMode ? (
+            <View style={styles.heroSalaryNotice}>
+              <Wallet size={13} color="#EAF3FF" />
+              <Text style={styles.heroSalaryNoticeText}>
+                Balance mode · no monthly salary set yet
               </Text>
             </View>
           ) : !summary.isSalaryCredited ? (
@@ -484,6 +501,59 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                         ))}
                       </>
                     )}
+                  </View>
+                ) : null}
+              </Card>
+            ) : null}
+
+            {/* Subtle collapsible Secondary Currencies section */}
+            {secondarySummaries.length > 0 ? (
+              <Card padding="md" onPress={() => setShowSecondary((v) => !v)}>
+                <View style={styles.progressHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.categoryName}>Secondary Currencies</Text>
+                    <Text style={styles.txnMeta}>
+                      {secondarySummaries.map((s) => s.currency).join(' · ')}
+                    </Text>
+                  </View>
+                  <Text style={styles.viewAllText}>
+                    {showSecondary ? 'Hide' : 'Show'}
+                  </Text>
+                </View>
+
+                {showSecondary ? (
+                  <View style={{ marginTop: 12, gap: 12 }}>
+                    {secondarySummaries.map((sec) => (
+                      <View
+                        key={sec.currency}
+                        style={{
+                          paddingTop: 12,
+                          borderTopWidth: 1,
+                          borderTopColor: '#E5E5EA',
+                          gap: 4,
+                        }}
+                      >
+                        <View style={styles.categoryHeader}>
+                          <Text style={styles.txnTitle}>{sec.currency} Liquid Balance</Text>
+                          <Text style={styles.txnAmount}>
+                            {formatMoney(sec.totalLiquid, sec.currency)}
+                          </Text>
+                        </View>
+                        <Text style={styles.txnMeta}>
+                          Cash: {formatMoney(sec.cash, sec.currency)} · Bank & UPI: {formatMoney(sec.bankUpi, sec.currency)}
+                        </Text>
+                        {sec.wallets.map((w) => (
+                          <Text key={w.id} style={styles.txnMeta}>
+                            {w.name}: {formatMoney(w.currentBalance, sec.currency)}
+                          </Text>
+                        ))}
+                        {sec.creditLimit > 0 ? (
+                          <Text style={styles.txnMeta}>
+                            Card: {formatMoney(sec.creditUsed, sec.currency)} / {formatMoney(sec.creditLimit, sec.currency)} ({Math.round(sec.creditPercentUsed)}%)
+                          </Text>
+                        ) : null}
+                      </View>
+                    ))}
                   </View>
                 ) : null}
               </Card>

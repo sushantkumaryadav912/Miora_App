@@ -120,8 +120,8 @@ export function buildNightlyNotificationContent(
 ): { title: string; body: string } {
   if (report.transactionCount === 0) {
     return {
-      title: '11 PM Daily Check-In',
-      body: `No expenses logged today. Tap to log anything you spent or review your ${formatMoney(report.dailyBudget, currency)} budget.`,
+      title: 'Psst... still keeping secrets? 😏',
+      body: `No spends logged today — did you pay someone, or are we both behaving tonight? Tap to keep your streak alive.`,
     };
   }
 

@@ -20,7 +20,7 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: 'goals', label: 'Goals', icon: Target },
 ];
 
-export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
+export function AppShell({ activeTab, onTabChange, children }: Readonly<AppShellProps>) {
   const [quickSpendOpen, setQuickSpendOpen] = useState(false);
 
   return (
@@ -143,7 +143,11 @@ export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
   );
 }
 
-function NavButton({ tab, active, onClick }: { tab: { key: Tab; label: string; icon: typeof Home }; active: boolean; onClick: () => void }) {
+function NavButton({
+  tab,
+  active,
+  onClick,
+}: Readonly<{ tab: { key: Tab; label: string; icon: typeof Home }; active: boolean; onClick: () => void }>) {
   const Icon = tab.icon;
   const color = active ? '#007AFF' : '#8E8E93';
 

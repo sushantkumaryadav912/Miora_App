@@ -12,6 +12,7 @@ import {
   inMemoryPersistence,
 } from 'firebase/auth';
 import { getFirestore, collection, doc } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 import { Platform } from 'react-native';
 
 const getEnv = (key: string): string => {
@@ -91,6 +92,7 @@ try {
 
 export const auth = authInstance;
 export const db = getFirestore(firebaseApp);
+export const storage = getStorage(firebaseApp);
 
 /** Typed shorthand for the users/{uid} document reference */
 export function userDoc(uid: string) {

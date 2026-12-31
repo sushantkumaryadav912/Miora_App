@@ -65,7 +65,6 @@ export function parseAvatarValue(photoUrl: string | null | undefined, fallbackCo
     return { kind: 'initials', bgColor: photoUrl };
   }
   if (
-    photoUrl.startsWith('http://') ||
     photoUrl.startsWith('https://') ||
     photoUrl.startsWith('data:image/') ||
     photoUrl.startsWith('file://') ||

@@ -17,7 +17,8 @@
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "709981652871-ooh40oomj1outfprsq4vcrh3333omv6v.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd.apps.googleusercontent.com",
         "EXPO_PUBLIC_GITHUB_CLIENT_ID": "Ov23liNxGegvzY9xfUsA",
-        "EXPO_PUBLIC_GITHUB_CLIENT_SECRET": "cc3276b7aa74b138b6396d0a88d17242c02e852a"
+        "EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME": "aqijeiwf",
+        "EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET": "miora_avatars"
       }
     },
     "preview": {
@@ -32,7 +33,8 @@
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "709981652871-ooh40oomj1outfprsq4vcrh3333omv6v.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd.apps.googleusercontent.com",
         "EXPO_PUBLIC_GITHUB_CLIENT_ID": "Ov23liNxGegvzY9xfUsA",
-        "EXPO_PUBLIC_GITHUB_CLIENT_SECRET": "cc3276b7aa74b138b6396d0a88d17242c02e852a"
+        "EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME": "aqijeiwf",
+        "EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET": "miora_avatars"
       }
     },
     "production": {
@@ -47,7 +49,8 @@
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "709981652871-ooh40oomj1outfprsq4vcrh3333omv6v.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "709981652871-sg8q2sohfnbrjteiuajj1vv1t6cqucqd.apps.googleusercontent.com",
         "EXPO_PUBLIC_GITHUB_CLIENT_ID": "Ov23liNxGegvzY9xfUsA",
-        "EXPO_PUBLIC_GITHUB_CLIENT_SECRET": "cc3276b7aa74b138b6396d0a88d17242c02e852a"
+        "EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME": "aqijeiwf",
+        "EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET": "miora_avatars"
       }
     }
   },

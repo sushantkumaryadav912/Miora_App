@@ -16,8 +16,21 @@ type InputProps = Omit<TextInputProps, 'onChangeText'> & {
 export const Input = forwardRef<ComponentRef<typeof TextInput>, InputProps>(
   ({ label, error, leftIcon, rightIcon, hint, containerStyle, style, onChangeText, onChange, type, placeholderTextColor = '#8E8E93', ...props }, ref) => {
     // Map HTML input types to React Native keyboard types
-    const keyboardType = props.keyboardType || (type === 'number' ? 'numeric' : type === 'email' ? 'email-address' : 'default');
+    let inferredKeyboard: TextInputProps['keyboardType'] = 'default';
+    if (type === 'number') {
+      inferredKeyboard = 'numeric';
+    } else if (type === 'email') {
+      inferredKeyboard = 'email-address';
+    }
+    const keyboardType = props.keyboardType || inferredKeyboard;
     const secureTextEntry = props.secureTextEntry || type === 'password';
+
+    let helperNode: ReactNode = null;
+    if (error) {
+      helperNode = <Text style={styles.errorText}>{error}</Text>;
+    } else if (hint) {
+      helperNode = <Text style={styles.hintText}>{hint}</Text>;
+    }
 
     const handleTextChange = (text: string) => {
       if (onChangeText) {
@@ -49,11 +62,7 @@ export const Input = forwardRef<ComponentRef<typeof TextInput>, InputProps>(
           />
           {rightIcon ? <View style={styles.rightIcon}>{rightIcon}</View> : null}
         </View>
-        {error ? (
-          <Text style={styles.errorText}>{error}</Text>
-        ) : hint ? (
-          <Text style={styles.hintText}>{hint}</Text>
-        ) : null}
+        {helperNode}
       </View>
     );
   }

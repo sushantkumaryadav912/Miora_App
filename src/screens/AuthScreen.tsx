@@ -365,7 +365,6 @@ export function AuthScreen({}: AuthScreenProps) {
   }
 
   const githubClientId = process.env.EXPO_PUBLIC_GITHUB_CLIENT_ID;
-  const githubClientSecret = process.env.EXPO_PUBLIC_GITHUB_CLIENT_SECRET;
   const isGithubConfigured = Boolean(githubClientId);
 
   const githubRedirectUri =
@@ -379,7 +378,6 @@ export function AuthScreen({}: AuthScreenProps) {
   const [githubRequest, githubResponse, promptGithubAsync] = useGithubAuth(
     {
       clientId: githubClientId || 'unconfigured-github-client-id',
-      clientSecret: githubClientSecret || '',
       scopes: ['user:email'],
       redirectUri: githubRedirectUri,
     },
@@ -399,41 +397,11 @@ export function AuthScreen({}: AuthScreenProps) {
           setGithubSubmitting(false);
         });
       } else if (code) {
-        setGithubSubmitting(true);
-        fetch('https://github.com/login/oauth/access_token', {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            client_id: githubClientId,
-            client_secret: githubClientSecret,
-            code,
-            redirect_uri: githubRedirectUri,
-          }),
-        })
-          .then((res) => res.json())
-          .then((tokenData) => {
-            if (tokenData.error) {
-              throw new Error(tokenData.error_description || tokenData.error);
-            }
-            if (!tokenData.access_token) {
-              throw new Error('No access token received from GitHub');
-            }
-            return signInWithGithub(tokenData.access_token);
-          })
-          .then((result) => {
-            if (result?.error) {
-              setError(result.error);
-            }
-          })
-          .catch((err) => {
-            setError(err.message || 'GitHub Authentication failed');
-          })
-          .finally(() => {
-            setGithubSubmitting(false);
-          });
+        // Security: Never exchange GitHub OAuth authorization codes using a client secret in client code.
+        setError(
+          'GitHub sign-in requires a server-side OAuth token exchange endpoint (never store client secrets in the app).'
+        );
+        setGithubSubmitting(false);
       } else {
         setGithubSubmitting(false);
       }

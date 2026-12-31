@@ -13,6 +13,24 @@ export type WalletAccount = {
   currency?: string;
 };
 
+export type BankAccount = {
+  id: string;
+  name: string;
+  balance: number;
+};
+
+export type CurrencyAccountConfig = {
+  currency: string;
+  cash_balance?: number;
+  bank_upi_balance?: number;
+  wallet_balances?: WalletAccount[];
+  credit_card_limit?: number;
+  credit_card_cap_percent?: number;
+  credit_card_used?: number;
+  monthly_amount?: number;
+  salary_day?: number;
+};
+
 /**
  * Stored in Firestore at users/{uid}
  * The `id` field is the Firebase Auth UID (not stored inside the doc itself,
@@ -24,19 +42,32 @@ export type Profile = {
   email: string;
   photo_url: string | null;
   currency: string;
+  /** Optional additional currencies tracked separately from the primary currency */
+  secondary_currencies?: string[];
+  /** Per-currency balance & card configs keyed by ISO currency code (e.g. 'NPR', 'USD') */
+  secondary_accounts?: Record<string, CurrencyAccountConfig>;
   monthly_amount: number;
   savings_amount: number;
   emergency_target: number;
   emergency_current: number;
   emergency_monthly: number;
+  /** Currencies used for emergency fund (defaults to [profile.currency]) */
+  emergency_currencies?: string[];
+  /** Per-currency emergency fund targets keyed by ISO currency code */
+  emergency_targets?: Record<string, { target: number; monthly: number }>;
   /** Opening / initial total liquid balance (kept in sync with cash + bank/UPI + wallets) */
   current_balance?: number;
   /** Opening physical cash balance */
   cash_balance?: number;
   /** Opening combined bank & UPI balance (UPI deducts directly from bank) */
   bank_upi_balance?: number;
-  /** App-specific wallet balances (e.g. Paytm Wallet, Amazon Pay) */
+  /** Optional multiple named bank / UPI accounts */
+  bank_accounts?: BankAccount[];
+  /** App-specific wallet balances (e.g. FamPay, Paytm Wallet, Amazon Pay) */
   wallet_balances?: WalletAccount[];
+  /** Persisted daily budget streak tracking */
+  streak_count?: number;
+  last_check_in_date?: string;
   /** Total credit card limit */
   credit_card_limit?: number;
   /** Recommended safe utilization percentage cap (default 30) */

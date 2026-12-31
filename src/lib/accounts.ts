@@ -33,6 +33,7 @@ export type CreditCardSummary = {
 export type AccountBalancesSummary = {
   cash: number;
   bankUpi: number;
+  bankAccounts: { id: string; name: string; balance: number }[];
   wallets: WalletBalanceSummary[];
   totalWallets: number;
   totalLiquid: number;
@@ -55,7 +56,11 @@ export function calculateAccountBalances(
 
   // Backwards compatibility: fall back to current_balance as bank/UPI if not split yet
   const openingCash = profile.cash_balance ?? 0;
-  const openingBankUpi = hasExplicitBankUpi
+  const bankAccounts = profile.bank_accounts ?? [];
+  const hasMultipleBanks = bankAccounts.length > 0;
+  const openingBankUpi = hasMultipleBanks
+    ? bankAccounts.reduce((s, b) => s + (b.balance || 0), 0)
+    : hasExplicitBankUpi
     ? profile.bank_upi_balance ?? 0
     : hasExplicitCash
     ? 0
@@ -84,15 +89,21 @@ export function calculateAccountBalances(
   const cardExpenses: Transaction[] = [];
 
   transactions.forEach((t) => {
+    const txnCurrency = t.currency || profile.currency;
     const method = t.payment_method ?? 'other';
     const isIncome = t.type === 'income';
     const isExpense = t.type === 'expense';
     const amt = isExpense ? getPersonalAmount(t) : t.amount || 0;
 
+    // Only apply primary-currency transactions to Cash / Bank & UPI / Credit Card
     if (method === 'cash') {
-      cash += isIncome ? amt : isExpense ? -amt : 0;
+      if (txnCurrency === profile.currency) {
+        cash += isIncome ? amt : isExpense ? -amt : 0;
+      }
     } else if (method === 'upi' || method === 'bank') {
-      bankUpi += isIncome ? amt : isExpense ? -amt : 0;
+      if (txnCurrency === profile.currency) {
+        bankUpi += isIncome ? amt : isExpense ? -amt : 0;
+      }
     } else if (method === 'wallet') {
       let target: WalletBalanceSummary | undefined;
       if (t.wallet_id && walletMap.has(t.wallet_id)) {
@@ -105,15 +116,17 @@ export function calculateAccountBalances(
       } else if (walletMap.size === 1) {
         target = Array.from(walletMap.values())[0];
       }
-      if (target) {
+      if (target && txnCurrency === target.currency) {
         target.currentBalance += isIncome ? amt : isExpense ? -amt : 0;
       }
     } else if (method === 'card') {
-      if (isExpense) {
-        creditUsed += amt;
-        cardExpenses.push(t);
-      } else if (isIncome) {
-        creditUsed = Math.max(0, creditUsed - amt);
+      if (txnCurrency === profile.currency) {
+        if (isExpense) {
+          creditUsed += amt;
+          cardExpenses.push(t);
+        } else if (isIncome) {
+          creditUsed = Math.max(0, creditUsed - amt);
+        }
       }
     }
   });
@@ -158,6 +171,7 @@ export function calculateAccountBalances(
   return {
     cash,
     bankUpi,
+    bankAccounts,
     wallets,
     totalWallets,
     totalLiquid,
@@ -175,5 +189,97 @@ export function calculateAccountBalances(
       recentTxns,
     },
     hasBreakdownConfigured,
+  };
+}
+
+export type SecondaryCurrencySummary = {
+  currency: string;
+  cash: number;
+  bankUpi: number;
+  wallets: WalletBalanceSummary[];
+  totalLiquid: number;
+  creditLimit: number;
+  creditCapPercent: number;
+  creditUsed: number;
+  creditPercentUsed: number;
+  monthlyIncome: number;
+  spentTotal: number;
+  incomeTotal: number;
+};
+
+/**
+ * Computes completely isolated account balances for a single secondary currency.
+ */
+export function calculateSecondaryCurrencyBalances(
+  profile: Profile,
+  currencyCode: string,
+  transactions: Transaction[]
+): SecondaryCurrencySummary {
+  const cfg = profile.secondary_accounts?.[currencyCode];
+  let cash = cfg?.cash_balance ?? 0;
+  let bankUpi = cfg?.bank_upi_balance ?? 0;
+  let creditUsed = cfg?.credit_card_used ?? 0;
+  const creditLimit = Math.max(0, cfg?.credit_card_limit ?? 0);
+  const creditCapPercent = Math.min(100, Math.max(1, cfg?.credit_card_cap_percent ?? 30));
+
+  const walletMap = new Map<string, WalletBalanceSummary>();
+  (cfg?.wallet_balances ?? []).forEach((w) => {
+    walletMap.set(w.id, {
+      ...w,
+      currency: currencyCode,
+      openingBalance: w.balance || 0,
+      currentBalance: w.balance || 0,
+      isForeignCurrency: true,
+    });
+  });
+
+  let spentTotal = 0;
+  let incomeTotal = 0;
+
+  transactions.forEach((t) => {
+    if ((t.currency || profile.currency) !== currencyCode) return;
+    const isIncome = t.type === 'income';
+    const isExpense = t.type === 'expense';
+    const amt = isExpense ? getPersonalAmount(t) : t.amount || 0;
+    const method = t.payment_method ?? 'other';
+
+    if (isExpense) spentTotal += amt;
+    if (isIncome) incomeTotal += amt;
+
+    if (method === 'cash') {
+      cash += isIncome ? amt : isExpense ? -amt : 0;
+    } else if (method === 'upi' || method === 'bank') {
+      bankUpi += isIncome ? amt : isExpense ? -amt : 0;
+    } else if (method === 'wallet') {
+      const target =
+        (t.wallet_id && walletMap.get(t.wallet_id)) ||
+        (walletMap.size === 1 ? Array.from(walletMap.values())[0] : undefined);
+      if (target) {
+        target.currentBalance += isIncome ? amt : isExpense ? -amt : 0;
+      }
+    } else if (method === 'card') {
+      if (isExpense) creditUsed += amt;
+      if (isIncome) creditUsed = Math.max(0, creditUsed - amt);
+    }
+  });
+
+  const wallets = Array.from(walletMap.values());
+  const totalWallets = wallets.reduce((s, w) => s + w.currentBalance, 0);
+  const totalLiquid = cash + bankUpi + totalWallets;
+  const creditPercentUsed = creditLimit > 0 ? (creditUsed / creditLimit) * 100 : 0;
+
+  return {
+    currency: currencyCode,
+    cash,
+    bankUpi,
+    wallets,
+    totalLiquid,
+    creditLimit,
+    creditCapPercent,
+    creditUsed,
+    creditPercentUsed,
+    monthlyIncome: cfg?.monthly_amount ?? 0,
+    spentTotal,
+    incomeTotal,
   };
 }

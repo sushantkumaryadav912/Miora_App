@@ -1,10 +1,9 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import {
   Check,
   Users,
   Calendar,
-  Clock,
   Plus,
   Trash2,
   ArrowUpRight,
@@ -101,6 +100,14 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
 
   // Mode: Expense | Income | Split | Lend
   const [mode, setMode] = useState<TransactionMode>('expense');
+  const primaryCurrency = profile?.currency ?? 'INR';
+  const secondaryCurrencies = profile?.secondary_currencies ?? [];
+  const [activeCurrency, setActiveCurrency] = useState<string>(primaryCurrency);
+
+  // Keep activeCurrency synced if QuickSpend mounts before profile loads or primary currency changes
+  useEffect(() => {
+    setActiveCurrency(primaryCurrency);
+  }, [primaryCurrency]);
 
   // Core fields
   const [amount, setAmount] = useState('');
@@ -134,7 +141,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
   const [success, setSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
-  const currencySymbol = profile ? (CURRENCIES_REF[profile.currency] ?? '$') : '$';
+  const currencySymbol = CURRENCIES_REF[activeCurrency] ?? activeCurrency;
   const parsedTotal = parseFloat(amount) || 0;
 
   // Split calculations
@@ -182,6 +189,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
 
   const impactPreview = useMemo(() => {
     if (!profile || !budgetSummary || dateSelection !== 'today') return null;
+    if (activeCurrency !== primaryCurrency) return null;
     if (mode !== 'expense' && mode !== 'split') return null;
     const effectiveAmount = mode === 'split' ? splitStats.yourShare : parsedTotal;
     if (effectiveAmount <= 0) return null;
@@ -213,7 +221,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
         ? `Over today's cap by ${formatMoney(overBy, currency)} → ${formatMoney(nextDailyCap, currency)}/day for remaining ${daysAfterToday}d`
         : `Over today's cap by ${formatMoney(overBy, currency)}`,
     };
-  }, [profile, budgetSummary, dateSelection, mode, parsedTotal, splitStats.yourShare]);
+  }, [profile, budgetSummary, dateSelection, mode, parsedTotal, splitStats.yourShare, activeCurrency, primaryCurrency]);
 
   function handleSplitEqually() {
     if (!parsedTotal || parsedTotal <= 0) return;
@@ -261,7 +269,9 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
       if (!isNaN(combined.getTime())) {
         return combined.toISOString();
       }
-    } catch {}
+    } catch {
+      // Fallback to current timestamp if custom date/time input is invalid
+    }
     return new Date().toISOString();
   }
 
@@ -282,7 +292,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
         await addDoc(userCollection(user.uid, 'transactions'), {
           user_id: user.uid,
           amount: parsedTotal,
-          currency: chosenWallet?.currency || profile.currency,
+          currency: chosenWallet?.currency || activeCurrency,
           type: 'expense',
           category_id: categoryId || null,
           merchant: merchant.trim() || null,
@@ -310,7 +320,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
         await addDoc(userCollection(user.uid, 'transactions'), {
           user_id: user.uid,
           amount: parsedTotal,
-          currency: profile.currency,
+          currency: activeCurrency,
           type: 'income',
           category_id: null,
           merchant: merchant.trim() || 'Income',
@@ -342,7 +352,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
         const txnRef = await addDoc(userCollection(user.uid, 'transactions'), {
           user_id: user.uid,
           amount: parsedTotal,
-          currency: profile.currency,
+          currency: activeCurrency,
           type: 'expense',
           category_id: categoryId || null,
           merchant: merchant.trim() || 'Split Expense',
@@ -402,7 +412,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
         await addDoc(userCollection(user.uid, 'transactions'), {
           user_id: user.uid,
           amount: parsedTotal,
-          currency: profile.currency,
+          currency: activeCurrency,
           type: lendType === 'lent' ? 'expense' : 'income',
           category_id: null,
           merchant: lendType === 'lent' ? `Lent to ${pName}` : `Borrowed from ${pName}`,
@@ -460,6 +470,7 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
     setPeerDueDate('');
     setPeerNotes('');
     setIsMoodPurchase(false);
+    setActiveCurrency(primaryCurrency);
     setMode('expense');
   }
 
@@ -521,6 +532,38 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
               </Pressable>
             </View>
           </View>
+
+          {/* ── Primary / Secondary Currency Toggle ── */}
+          {secondaryCurrencies.length > 0 ? (
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              {[primaryCurrency, ...secondaryCurrencies].map((code) => {
+                const selected = activeCurrency === code;
+                const isPrimary = code === primaryCurrency;
+                return (
+                  <Pressable
+                    key={code}
+                    onPress={() => {
+                      setActiveCurrency(code);
+                      setSelectedWalletId('');
+                    }}
+                    style={[
+                      styles.datePill,
+                      selected && styles.datePillActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.datePillText,
+                        selected && styles.datePillTextActive,
+                      ]}
+                    >
+                      {isPrimary ? `${code} (Primary)` : code}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
 
           {/* ── Amount Section ── */}
           <View style={styles.amountSection}>
@@ -906,7 +949,10 @@ export function QuickSpend({ open, onClose }: QuickSpendProps) {
                       return (
                         <Pressable
                           key={w.id}
-                          onPress={() => setSelectedWalletId(w.id)}
+                          onPress={() => {
+                            setSelectedWalletId(w.id);
+                            if (w.currency) setActiveCurrency(w.currency);
+                          }}
                           style={[styles.incomeTag, active && styles.incomeTagActive]}
                         >
                           <Text style={[styles.incomeTagText, active && styles.incomeTagTextActive]}>

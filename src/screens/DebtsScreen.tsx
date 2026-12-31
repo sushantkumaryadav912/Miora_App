@@ -11,7 +11,6 @@ import {
   Trash2,
   Edit3,
   Check,
-  AlertCircle,
 } from 'lucide-react-native';
 import { addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';

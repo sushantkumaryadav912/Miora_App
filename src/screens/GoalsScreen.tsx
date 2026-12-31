@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { Target, Trash2, TrendingUp, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Users, ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
+import { Target, Trash2, TrendingUp, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { deleteDoc, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';

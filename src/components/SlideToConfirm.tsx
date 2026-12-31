@@ -1,7 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
 import {
   View,
-  Text,
   Animated,
   PanResponder,
   StyleSheet,

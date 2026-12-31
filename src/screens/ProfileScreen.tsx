@@ -2,12 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet, BackHandler } from 'react-native';
 import { Wallet, Shield, Bell, HelpCircle, ChevronLeft, Edit3, Camera, Check, ChevronDown, ChevronUp, FolderPlus, PieChart, Users, FileText, Lock, Trash2, AlertTriangle, Calendar } from 'lucide-react-native';
 import { addDoc, updateDoc, deleteDoc, getDocs, doc } from 'firebase/firestore';
-import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { EmailAuthProvider, reauthenticateWithCredential, deleteUser } from 'firebase/auth';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import { db, userCollection } from '@/lib/firebase';
+import { uploadImageToCloudinary, buildCloudinaryAvatarUrl } from '@/lib/cloudinary';
 import { formatMoney, CURRENCIES } from '@/lib/currencies';
-import { getInitials } from '@/lib/format';
 import { getCategoryIcon, CATEGORY_ICONS, CATEGORY_COLORS } from '@/lib/categories';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -19,7 +19,6 @@ import { Input } from '@/components/ui/Input';
 import { AnalysisScreen } from '@/screens/AnalysisScreen';
 import { DebtsScreen } from '@/screens/DebtsScreen';
 import {
-  scheduleDailyReminderNotification,
   scheduleNightlyBehaviorReport,
   cancelNightlyBehaviorReport,
   scheduleBudgetAlertNotification,
@@ -27,7 +26,7 @@ import {
   triggerAllNotifications,
   requestNotificationPermission,
 } from '@/lib/notifications';
-import type { Category } from '@/types';
+import type { Category, CurrencyAccountConfig } from '@/types';
 
 type ProfileScreenProps = {
   onBack?: () => void;
@@ -77,6 +76,33 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   const [creditCardLimit, setCreditCardLimit] = useState(String(profile?.credit_card_limit ?? ''));
   const [creditCardCapPercent, setCreditCardCapPercent] = useState(String(profile?.credit_card_cap_percent ?? 30));
   const [creditCardUsed, setCreditCardUsed] = useState(String(profile?.credit_card_used ?? ''));
+  const [secondaryCurrencies, setSecondaryCurrencies] = useState<string[]>(
+    profile?.secondary_currencies ?? []
+  );
+  const [secondaryEnabled, setSecondaryEnabled] = useState<boolean>(
+    (profile?.secondary_currencies?.length ?? 0) > 0
+  );
+  const [secondaryCount, setSecondaryCount] = useState<number>(
+    Math.max(1, profile?.secondary_currencies?.length ?? 1)
+  );
+  const [showSecondaryCountModal, setShowSecondaryCountModal] = useState(false);
+  const [pendingSecondaryCount, setPendingSecondaryCount] = useState<number>(1);
+  const [secondaryDrafts, setSecondaryDrafts] = useState<
+    Record<string, { cash: string; bankUpi: string; cardLimit: string; cardCap: string; cardUsed: string; monthly: string }>
+  >(() => {
+    const init: Record<string, { cash: string; bankUpi: string; cardLimit: string; cardCap: string; cardUsed: string; monthly: string }> = {};
+    Object.entries(profile?.secondary_accounts ?? {}).forEach(([code, cfg]) => {
+      init[code] = {
+        cash: String(cfg.cash_balance ?? ''),
+        bankUpi: String(cfg.bank_upi_balance ?? ''),
+        cardLimit: String(cfg.credit_card_limit ?? ''),
+        cardCap: String(cfg.credit_card_cap_percent ?? 30),
+        cardUsed: String(cfg.credit_card_used ?? ''),
+        monthly: String(cfg.monthly_amount ?? ''),
+      };
+    });
+    return init;
+  });
   const [monthlyAmount, setMonthlyAmount] = useState(String(profile?.monthly_amount ?? ''));
   const [salaryDay, setSalaryDay] = useState(String(profile?.salary_day ?? '1'));
   const [savingsAmount, setSavingsAmount] = useState(String(profile?.savings_amount ?? ''));
@@ -160,7 +186,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.35,
+        quality: 0.7,
         base64: true,
       });
       if (!result.canceled && result.assets[0]) {
@@ -178,13 +204,31 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
   }
 
   async function handleSaveProfile() {
-    if (!displayName.trim()) return;
+    if (!displayName.trim() || !user) return;
     setSavingProfile(true);
     try {
+      let finalPhotoUrl = avatarDraft || avatarColor;
+
+      // Upload local image once to Cloudinary (unsigned preset); Cloudinary handles resizing & optimization on delivery
+      const isLocalPhoto =
+        finalPhotoUrl.startsWith('file://') ||
+        finalPhotoUrl.startsWith('content://') ||
+        finalPhotoUrl.startsWith('blob:') ||
+        finalPhotoUrl.startsWith('data:image/');
+
+      if (isLocalPhoto) {
+        const uploaded = await uploadImageToCloudinary(finalPhotoUrl, {
+          assetFolder: 'miora/avatars',
+          publicIdPrefix: `avatar-${user.uid}`,
+        });
+        finalPhotoUrl = buildCloudinaryAvatarUrl(uploaded.secureUrl, 256);
+      }
+
       await updateProfile({
         display_name: displayName.trim(),
-        photo_url: avatarDraft || avatarColor,
+        photo_url: finalPhotoUrl,
       });
+      setAvatarDraft(finalPhotoUrl);
       setEditingProfileCard(false);
     } catch (err) {
       console.error('Failed to update profile:', err);
@@ -213,12 +257,32 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         parsedWallets
           .filter((w) => w.currency === primaryCurrency)
           .reduce((s, w) => s + w.balance, 0);
+      const activeSecondary = secondaryEnabled ? secondaryCurrencies : [];
+      const secondaryAccounts: Record<string, CurrencyAccountConfig> = {};
+      activeSecondary.forEach((code) => {
+        const d = secondaryDrafts[code];
+        const existingWallets = profile?.secondary_accounts?.[code]?.wallet_balances ?? [];
+        secondaryAccounts[code] = {
+          currency: code,
+          cash_balance: parseFloat(d?.cash ?? '') || 0,
+          bank_upi_balance: parseFloat(d?.bankUpi ?? '') || 0,
+          wallet_balances: existingWallets,
+          credit_card_limit: Math.max(0, parseFloat(d?.cardLimit ?? '') || 0),
+          credit_card_cap_percent: Math.min(100, Math.max(1, parseFloat(d?.cardCap ?? '') || 30)),
+          credit_card_used: Math.max(0, parseFloat(d?.cardUsed ?? '') || 0),
+          monthly_amount: parseFloat(d?.monthly ?? '') || 0,
+        };
+      });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const updates: Record<string, any> = {
         current_balance: totalLiquid,
         cash_balance: parsedCash,
         bank_upi_balance: parsedBankUpi,
+        // Keep single combined balance authoritative when edited from Profile
+        bank_accounts: [],
         wallet_balances: parsedWallets,
+        secondary_currencies: activeSecondary,
+        secondary_accounts: secondaryAccounts,
         credit_card_limit: Math.max(0, parseFloat(creditCardLimit) || 0),
         credit_card_cap_percent: Math.min(100, Math.max(1, parseFloat(creditCardCapPercent) || 30)),
         credit_card_used: Math.max(0, parseFloat(creditCardUsed) || 0),
@@ -281,12 +345,12 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
     try {
       const isPasswordUser = user.providerData.some((p) => p.providerId === 'password');
 
-      // If requiresRecentLogin was flagged and user entered their password, re-authenticate first
+      // 1. Re-authenticate FIRST for password users when required
       if (requiresRecentLogin && isPasswordUser && deletePassword.trim()) {
         try {
           const credential = EmailAuthProvider.credential(user.email || '', deletePassword.trim());
           await reauthenticateWithCredential(user, credential);
-        } catch (reauthErr: any) {
+        } catch (reauthErr: unknown) {
           console.error('Re-auth failed:', reauthErr);
           setDeleteError('Incorrect password. Please verify your password and try again.');
           setDeletingAccount(false);
@@ -294,7 +358,22 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         }
       }
 
-      // 1. Wipe all Firestore subcollections in parallel with error shielding
+      // 2. Check recent sign-in BEFORE wiping Firestore so data isn't orphaned if Auth refuses deletion
+      const lastSignInMs = user.metadata?.lastSignInTime ? Date.parse(user.metadata.lastSignInTime) : 0;
+      const isSessionStale = !lastSignInMs || Date.now() - lastSignInMs > 4 * 60 * 1000;
+
+      if (isSessionStale && !requiresRecentLogin) {
+        if (isPasswordUser) {
+          setRequiresRecentLogin(true);
+          setDeleteError('Security verification required: Please enter your password below, then slide to permanently delete your account.');
+        } else {
+          setDeleteError('For security, please sign out, sign back in, and immediately try deleting your account so Firebase Authentication can remove it too.');
+        }
+        setDeletingAccount(false);
+        return;
+      }
+
+      // 3. Wipe all Firestore subcollections in parallel
       const subcollections = ['transactions', 'categories', 'recurring', 'goals', 'debts', 'support_tickets'];
       await Promise.allSettled(
         subcollections.map(async (sub) => {
@@ -309,29 +388,32 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
         })
       );
 
-      // 2. Delete the top-level user profile document
+      // 4. Delete the top-level user profile document
       try {
         await deleteDoc(doc(db, 'users', user.uid));
       } catch (userDocErr) {
         console.warn('Could not clear user document:', userDocErr);
       }
 
-      // 3. Permanently delete Firebase Auth account
+      // 5. Permanently delete the Firebase Authentication user (modular SDK)
       try {
-        await user.delete();
-        // Firebase onAuthStateChanged listener will detect null user and redirect to login
-      } catch (authErr: any) {
-        const code = authErr?.code;
+        await deleteUser(user);
+        // Firebase onAuthStateChanged will now emit null and redirect to AuthScreen
+      } catch (authErr: unknown) {
+        const code = (authErr as { code?: string })?.code;
         if (code === 'auth/requires-recent-login') {
-          if (isPasswordUser && !deletePassword.trim()) {
+          if (isPasswordUser) {
             setRequiresRecentLogin(true);
-            setDeleteError('Security verification required: Please enter your account password below to finalize deletion.');
-            setDeletingAccount(false);
-            return;
+            setDeleteError('Security verification required: Please enter your account password below, then slide again to delete your Firebase Authentication account.');
+          } else {
+            setDeleteError('Your data was cleared, but Firebase Authentication requires a fresh login to delete your account. Please sign out, sign back in, and delete again.');
           }
+          setDeletingAccount(false);
+          return;
         }
-        // Fallback: If auth account deletion is blocked by provider, all user data in Firestore has already been wiped, so sign out cleanly
-        await signOut();
+        const msg = authErr instanceof Error ? authErr.message : 'Unknown auth error';
+        console.error('Firebase Auth deletion failed:', authErr);
+        setDeleteError(`Could not delete Firebase Authentication account (${msg}). Please try again after signing in freshly.`);
       }
     } catch (err: unknown) {
       console.error('Account deletion encountered an issue:', err);
@@ -496,6 +578,16 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                 value={`${formatMoney(profile.credit_card_limit ?? 0, profile.currency)} (${profile.credit_card_cap_percent ?? 30}% cap)`}
               />
             ) : null}
+            <Row
+              icon={<Wallet size={18} color="#10B981" />}
+              label="Secondary currencies"
+              value={
+                (profile.secondary_currencies?.length ?? 0) > 0
+                  ? (profile.secondary_currencies ?? []).join(', ')
+                  : 'None · Tap to add'
+              }
+              onPress={() => setEditingMoney(true)}
+            />
             <Row icon={<Wallet size={18} color="#34C759" />} label="Monthly salary" value={formatMoney(profile.monthly_amount, profile.currency)} />
             <Row
               icon={<Calendar size={18} color="#FF9500" />}
@@ -832,7 +924,7 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
 
               <Text style={[styles.toggleTitle, { marginTop: 4 }]}>App Wallets & Foreign Accounts</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {['Paytm Wallet', 'Amazon Pay', 'PhonePe Wallet'].map((preset) => (
+                {['FamPay', 'Paytm Wallet', 'Amazon Pay', 'PhonePe Wallet'].map((preset) => (
                   <Pressable
                     key={preset}
                     onPress={() => {
@@ -946,6 +1038,161 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
                   />
                 </View>
               </View>
+
+              {/* Secondary Currencies (gated behind toggle so modal stays clean) */}
+              <View style={styles.toggleRow}>
+                <View style={styles.toggleTextCol}>
+                  <Text style={styles.toggleTitle}>Secondary Currencies</Text>
+                  <Text style={styles.toggleSub}>Track extra currencies separately from {profile.currency}</Text>
+                </View>
+                <Switch
+                  value={secondaryEnabled}
+                  onValueChange={(val) => {
+                    if (val) {
+                      setPendingSecondaryCount(Math.max(1, secondaryCurrencies.length || 1));
+                      setShowSecondaryCountModal(true);
+                    } else {
+                      setSecondaryEnabled(false);
+                      setSecondaryCurrencies([]);
+                      setSecondaryCount(1);
+                    }
+                  }}
+                  trackColor={{ false: '#E5E5EA', true: '#007AFF' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+              {secondaryEnabled ? (
+                <>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: '#6E6E73' }}>
+                      Select {secondaryCount} {secondaryCount === 1 ? 'currency' : 'currencies'} ({secondaryCurrencies.length}/{secondaryCount})
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        setPendingSecondaryCount(secondaryCount);
+                        setShowSecondaryCountModal(true);
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#007AFF' }}>
+                        Change count
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {CURRENCIES.filter((c) => c.code !== profile.currency).map((c) => {
+                      const active = secondaryCurrencies.includes(c.code);
+                      const atLimit = !active && secondaryCurrencies.length >= secondaryCount;
+                      return (
+                        <Pressable
+                          key={c.code}
+                          onPress={() => {
+                            if (active) {
+                              setSecondaryCurrencies((prev) => prev.filter((x) => x !== c.code));
+                              return;
+                            }
+                            if (atLimit) return;
+                            setSecondaryCurrencies((prev) => [...prev, c.code]);
+                            setSecondaryDrafts((prev) =>
+                              prev[c.code]
+                                ? prev
+                                : {
+                                    ...prev,
+                                    [c.code]: { cash: '', bankUpi: '', cardLimit: '', cardCap: '30', cardUsed: '', monthly: '' },
+                                  }
+                            );
+                          }}
+                          style={{
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: 999,
+                            backgroundColor: active ? '#007AFF' : '#F2F2F7',
+                            borderWidth: 1,
+                            borderColor: active ? '#007AFF' : '#E5E5EA',
+                            opacity: atLimit ? 0.45 : 1,
+                          }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : '#1C1C1E' }}>
+                            {c.symbol} {c.code}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {secondaryCurrencies.map((code) => {
+                    const sym = CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
+                    const d = secondaryDrafts[code] ?? { cash: '', bankUpi: '', cardLimit: '', cardCap: '30', cardUsed: '', monthly: '' };
+                    const patch = (next: Partial<typeof d>) =>
+                      setSecondaryDrafts((prev) => ({
+                        ...prev,
+                        [code]: { ...(prev[code] ?? d), ...next },
+                      }));
+                    return (
+                      <View
+                        key={code}
+                        style={{
+                          backgroundColor: '#F7FAF9',
+                          borderWidth: 1,
+                          borderColor: '#D6EBE3',
+                          borderRadius: 12,
+                          padding: 12,
+                          gap: 8,
+                        }}
+                      >
+                        <Text style={{ fontSize: 15, fontWeight: '700', color: '#1C1C1E' }}>
+                          {code} Accounts
+                        </Text>
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <View style={{ flex: 1 }}>
+                            <Input
+                              label={`Cash (${sym})`}
+                              keyboardType="numeric"
+                              value={d.cash}
+                              onChangeText={(v) => patch({ cash: v })}
+                              placeholder="0"
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Input
+                              label={`Bank & UPI (${sym})`}
+                              keyboardType="numeric"
+                              value={d.bankUpi}
+                              onChangeText={(v) => patch({ bankUpi: v })}
+                              placeholder="0"
+                            />
+                          </View>
+                        </View>
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <View style={{ flex: 1 }}>
+                            <Input
+                              label={`Card limit (${sym})`}
+                              keyboardType="numeric"
+                              value={d.cardLimit}
+                              onChangeText={(v) => patch({ cardLimit: v })}
+                              placeholder="0"
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Input
+                              label="Safe cap (%)"
+                              keyboardType="numeric"
+                              value={d.cardCap}
+                              onChangeText={(v) => patch({ cardCap: v })}
+                              placeholder="30"
+                            />
+                          </View>
+                        </View>
+                        <Input
+                          label={`Monthly income (${sym})`}
+                          keyboardType="numeric"
+                          value={d.monthly}
+                          onChangeText={(v) => patch({ monthly: v })}
+                          placeholder="0"
+                        />
+                      </View>
+                    );
+                  })}
+                </>
+              ) : null}
               <Input
                 label={`Monthly salary / main income (${profile.currency})`}
                 keyboardType="numeric"
@@ -1201,6 +1448,63 @@ export function ProfileScreen({ onBack }: ProfileScreenProps) {
 
               <Button fullWidth onPress={() => setShowNotifications(false)}>
                 Done
+              </Button>
+            </View>
+          </Modal>
+        ) : null}
+
+        {/* Secondary Currency Count Prompt Modal */}
+        {showSecondaryCountModal ? (
+          <Modal
+            open
+            onClose={() => setShowSecondaryCountModal(false)}
+            title="Secondary Currencies"
+          >
+            <View style={{ gap: 16 }}>
+              <Text style={{ fontSize: 15, color: '#3A3A3C' }}>
+                How many secondary currencies do you want to track?
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
+                <Pressable
+                  onPress={() => setPendingSecondaryCount((n) => Math.max(1, n - 1))}
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: '#F2F2F7',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 20, fontWeight: '700', color: '#1C1C1E' }}>−</Text>
+                </Pressable>
+                <Text style={{ fontSize: 40, fontWeight: '800', color: '#007AFF', minWidth: 48, textAlign: 'center' }}>
+                  {pendingSecondaryCount}
+                </Text>
+                <Pressable
+                  onPress={() => setPendingSecondaryCount((n) => Math.min(CURRENCIES.length - 1, n + 1))}
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: '#F2F2F7',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 20, fontWeight: '700', color: '#1C1C1E' }}>+</Text>
+                </Pressable>
+              </View>
+              <Button
+                fullWidth
+                onPress={() => {
+                  setSecondaryCount(pendingSecondaryCount);
+                  setSecondaryEnabled(true);
+                  setSecondaryCurrencies((prev) => prev.slice(0, pendingSecondaryCount));
+                  setShowSecondaryCountModal(false);
+                }}
+              >
+                Continue with {pendingSecondaryCount} {pendingSecondaryCount === 1 ? 'currency' : 'currencies'}
               </Button>
             </View>
           </Modal>
