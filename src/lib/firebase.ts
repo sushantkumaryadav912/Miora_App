@@ -11,16 +11,24 @@ import {
   browserLocalPersistence,
   inMemoryPersistence,
 } from 'firebase/auth';
-import { getFirestore, collection, doc } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  collection,
+  doc,
+} from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { Platform } from 'react-native';
 
 const getEnv = (key: string): string => {
-  if (typeof process !== 'undefined' && process.env && process.env[key]) {
+  if (typeof process !== 'undefined' && process.env?.[key]) {
     return process.env[key]!;
   }
-  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env[key]) {
-    return import.meta.env[key] as string;
+  const metaEnv = import.meta !== undefined ? import.meta.env : undefined;
+  if (metaEnv?.[key]) {
+    return metaEnv[key] as string;
   }
   return '';
 };
@@ -91,7 +99,25 @@ try {
 }
 
 export const auth = authInstance;
-export const db = getFirestore(firebaseApp);
+
+// Enable durable IndexedDB offline cache + cross-tab sync on web.
+// On React Native (Expo Go / JS SDK), Firestore uses in-memory cache only.
+function initDb() {
+  if (Platform.OS === 'web') {
+    try {
+      return initializeFirestore(firebaseApp, {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      });
+    } catch {
+      return getFirestore(firebaseApp);
+    }
+  }
+  return getFirestore(firebaseApp);
+}
+
+export const db = initDb();
 export const storage = getStorage(firebaseApp);
 
 /** Typed shorthand for the users/{uid} document reference */

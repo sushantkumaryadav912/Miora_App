@@ -18,6 +18,7 @@
     },
     "android": {
       "package": "com.miora.app",
+      "allowBackup": false,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "./public/icon.png",
